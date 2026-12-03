@@ -42,8 +42,18 @@ public class TeachPptTheme extends BaseEntity implements Serializable {
     /** 主题外观描述，展示用 */
     private String description;
 
-    /** 主题 CSS 全文 */
-    private String cssText;
+    /** 主题令牌 JSON（颜色/字体/字号阶/间距/背景图），唯一令牌源 */
+    private String tokenJson;
+
+    /** 背景图资产文件名（与 token_json.bgImage.assetId 冗余，供清理任务扫描） */
+    @TableField("bg_image")
+    private String bgImageAssetId;
+
+    /** 派生来源主题编码（另存为时记录） */
+    private String baseThemeCode;
+
+    /** 示例稿件 SlideDeck JSON（1~3 页，仅用于主题示例与实时预览） */
+    private String sampleJson;
 
     /** 版本号，CSS 每次变更 +1，前端据此失效本地缓存 */
     private Integer version;
@@ -54,6 +64,14 @@ public class TeachPptTheme extends BaseEntity implements Serializable {
 
     /** 排序号，越小越靠前 */
     private Integer sortOrder;
+
+    /** 是否教师自定义：1=是，0=系统预置 */
+    @TableField("is_custom")
+    private Integer isCustom;
+
+    /** 自定义主题归属教师ID（系统预置为 NULL） */
+    @TableField("teacher_id")
+    private Long teacherId;
 
 
 }

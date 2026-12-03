@@ -48,6 +48,8 @@ public class TeachPrepareServiceImpl implements TeachPrepareService {
 
     private final TeachPrepareAsyncService teachPrepareAsyncService;
 
+    private final com.amlve.teach.config.TeachPptProperties pptProperties;
+
     @Override
     public PrepareResponse generateTeachingMaterials(PrepareRequest request) {
         Long teacherId = SecurityUtils.getUserId();
@@ -138,6 +140,8 @@ public class TeachPrepareServiceImpl implements TeachPrepareService {
             pptConfig.setIncludeSummary(request.getPptConfig().getIncludeSummary());
             pptConfig.setCodeBlockMax(request.getPptConfig().getCodeBlockMax());
         }
+        // 页数校验最大生成次数：Nacos teach.ppt.generation.max-attempts 热更新，随请求透传给智能体
+        pptConfig.setMaxAttempts(String.valueOf(Math.max(1, pptProperties.getGeneration().getMaxAttempts())));
         pptConfig.setStructure(template != null && StringUtils.hasText(template.getStructureMd())
                 ? template.getStructureMd() : "");
         apiRequest.setPptConfig(pptConfig);

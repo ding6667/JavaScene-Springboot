@@ -1,0 +1,38 @@
+# ============================================================
+# Nacos 共享配置（dev 环境，所有服务）
+# Data ID: common-dev.yaml   Group: DEFAULT_GROUP   Type: YAML
+# 注意：本文件含开发环境密钥，仅限本地/内网使用
+# ============================================================
+mybatis-plus:
+  configuration:
+    log-impl: org.apache.ibatis.logging.stdout.StdOutImpl
+
+logging:
+  level:
+    com.amlve: debug
+
+jwt:
+  secret: "abcdefghabcdefghabcdefgh12345678abcdefghabcdefghabcdefgh12"
+
+# 数据加密（system 与 dialogue 共用同一密钥，密文需跨服务一致）
+app:
+  crypto:
+    master-password: "0123456789abcdef0123456789abcdef"
+    salt: "0123456789abcdef"
+
+# Dify 服务公共连接参数与共享密钥（base-url 存在时自动装配工作流客户端）
+# 注意：dify.user / dify.read-timeout 是各智能体的身份与调优参数，保留在各服务
+# application.yml（共享文件若设置会覆盖它们），这里只放真正全服务一致的项。
+dify:
+  base-url: "http://localhost:5001/v1"
+  file-base-url: "http://localhost:3000"
+  connect-timeout: 10
+  dataset-api-key: "dataset-6vSQURG2YAYj1Hf9E2M5V0qz"
+
+# 模型供应商密钥（knowledge / agent-qa / dialogue 使用）
+spring:
+  ai:
+    openai:
+      api-key: "sk-burTbOlnhm9L1KC12EPSQciQlFkQIfL50hAZNKS2Bh9SG3PY"
+    dashscope:
+      api-key: "sk-b69b4ae1bcb44dcd8cd2b6ac44bb13a9"

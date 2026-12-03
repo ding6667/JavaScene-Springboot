@@ -196,6 +196,22 @@ public class ErrorMessageConstant {
 
     public static final String PPT_TEMPLATE_UNAVAILABLE = "PPT 模板不存在或不可用";
 
+    public static final String PPT_PREVIEW_UNSUPPORTED_MSG = "该记录暂不支持在线预览";
+
+    public static final String PPT_PREVIEW_BUILD_FAILED_MSG = "预览加载失败，请重试";
+
+    public static final String PPT_THEME_TOKEN_INVALID_MSG = "主题参数不合法";
+
+    public static final String PPT_THEME_BG_IMAGE_INVALID_MSG = "背景图不符合要求";
+
+    public static final String PPT_THEME_ASSET_NOT_FOUND_MSG = "背景图不存在或已失效";
+
+    public static final String PPT_THEME_NOT_EDITABLE_MSG = "该主题不可编辑";
+
+    public static final String PPT_THEME_VERSION_CONFLICT_MSG = "主题已在其他地方修改，请重新加载";
+
+    public static final String PPT_THEME_PREVIEW_FAILED_MSG = "主题预览失败，请重试";
+
     public static final String TEMPLATE_SYSTEM_READONLY = "系统内置模板不能修改";
 
     public static final String THEME_NOT_FOUND = "所选主题不存在，请重新选择";

@@ -1,0 +1,32 @@
+# ============================================================
+# Nacos 共享数据源（dev 环境，所有连库服务）
+# Data ID: datasource-dev.yaml   Group: DEFAULT_GROUP   Type: YAML
+# 通配符机制：URL 里的 ${app.datasource.db:javascene} 由各服务的
+# ${spring.application.name}-dev.yaml 提供（app.datasource.db: javascene_xxx），
+# 共享文件只写一份连接模板；连接参数可用环境变量覆盖（容器/CI 友好）。
+# ============================================================
+spring:
+  datasource:
+    driver-class-name: com.mysql.cj.jdbc.Driver
+    url: jdbc:mysql://${MYSQL_HOST:localhost}:${MYSQL_PORT:3306}/${app.datasource.db:javascene}?useUnicode=true&characterEncoding=utf8&serverTimezone=Asia/Shanghai&useSSL=false&allowPublicKeyRetrieval=true
+    username: ${MYSQL_USER:root}
+    password: ${MYSQL_PASSWORD:123456}
+    hikari:
+      maximum-pool-size: 10
+      minimum-idle: 2
+      connection-timeout: 30000
+      idle-timeout: 600000
+      max-lifetime: 1800000
+  data:
+    redis:
+      host: ${REDIS_HOST:localhost}
+      port: ${REDIS_PORT:6379}
+      password: ${REDIS_PASSWORD:123456}
+      database: ${REDIS_DATABASE:0}
+      timeout: 5000ms
+      lettuce:
+        pool:
+          max-active: 8
+          max-idle: 8
+          min-idle: 0
+          max-wait: -1ms

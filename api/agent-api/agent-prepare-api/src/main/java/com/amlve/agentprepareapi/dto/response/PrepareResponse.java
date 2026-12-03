@@ -11,9 +11,9 @@ public class PrepareResponse {
     private String lessonPlan;
 
     /**
-     * PPT
+     * 结构化幻灯片数组 JSON（Dify 新契约主路径，与 pptx 双输出灰度）
      */
-    private String pptx;
+    private String slides;
 
     /**
      * 重难点清单（Markdown）

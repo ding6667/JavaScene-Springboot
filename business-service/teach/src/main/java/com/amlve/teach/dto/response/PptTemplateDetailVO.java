@@ -2,8 +2,6 @@ package com.amlve.teach.dto.response;
 
 import lombok.Data;
 
-import java.util.Map;
-
 /**
  * PPT 模板详情（含 structure_md 全文，供前端骨架预览）
  */
@@ -22,11 +20,11 @@ public class PptTemplateDetailVO {
     /** 视觉主题编码 */
     private String themeCode;
 
-    /** 内容结构 MD 骨架全文 */
+    /** 内容结构骨架（MD 全文） */
     private String structureMd;
 
-    /** 预览图URL */
-    private String previewImage;
+    /** 页面卡片源数据（JSON，页面编排编辑器使用；为空时前端从 structureMd 反解） */
+    private String structureJson;
 
     /** 是否系统预设：0=自定义，1=系统 */
     private Integer isSystem;
@@ -36,10 +34,4 @@ public class PptTemplateDetailVO {
 
     /** 排序值 */
     private Integer sortOrder;
-
-    /**
-     * 设计令牌（主色/背景色/文字色/字体/字重/代码底色等），
-     * 取模板 design_tokens，未配置时按 themeCode 回退预置常量；可空（未知主题）
-     */
-    private Map<String, Object> designTokens;
 }

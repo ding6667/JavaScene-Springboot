@@ -1,0 +1,157 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:amlve:ppt:slide-deck:v1",
+  "title": "SlideDeck",
+  "description": "slides_json 的权威结构；schemaVersion=1",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schemaVersion", "source", "slides"],
+  "properties": {
+    "schemaVersion": { "const": 1 },
+    "title": { "type": "string", "minLength": 1 },
+    "themeCode": { "type": "string", "minLength": 1 },
+    "source": { "enum": ["MODEL", "DEGRADED"] },
+    "slides": {
+      "type": "array",
+      "minItems": 1,
+      "items": { "$ref": "#/$defs/slide" }
+    }
+  },
+  "$defs": {
+    "slide": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["layout", "title"],
+      "properties": {
+        "layout": {
+          "enum": ["COVER", "AGENDA", "DEFINITION", "RULE", "CODE",
+                   "COMPARE", "MISTAKE", "QUIZ", "SUMMARY", "BULLETS"]
+        },
+        "title": { "type": "string", "minLength": 1 },
+        "subtitle": { "type": "string" },
+        "footer": { "type": "string" },
+        "notes": { "type": "string" },
+        "showPageNo": { "type": "boolean" },
+        "blocks": {
+          "type": "array",
+          "items": { "$ref": "#/$defs/block" }
+        }
+      }
+    },
+    "block": {
+      "oneOf": [
+        { "$ref": "#/$defs/textBlock" },
+        { "$ref": "#/$defs/bulletBlock" },
+        { "$ref": "#/$defs/codeBlock" },
+        { "$ref": "#/$defs/tableBlock" },
+        { "$ref": "#/$defs/quoteBlock" },
+        { "$ref": "#/$defs/imageBlock" },
+        { "$ref": "#/$defs/formulaBlock" }
+      ]
+    },
+    "textBlock": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["type", "text"],
+      "properties": {
+        "type": { "const": "text" },
+        "text": { "type": "string", "minLength": 1 }
+      }
+    },
+    "bulletBlock": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["type", "items"],
+      "properties": {
+        "type": { "const": "bullets" },
+        "items": {
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 6,
+          "items": { "$ref": "#/$defs/bulletItem" }
+        }
+      }
+    },
+    "bulletItem": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["text"],
+      "properties": {
+        "text": { "type": "string", "minLength": 1 },
+        "weight": { "type": "integer", "minimum": 0, "maximum": 9, "default": 5 },
+        "level": { "type": "integer", "enum": [1, 2], "default": 1 }
+      }
+    },
+    "codeBlock": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["type", "lines"],
+      "properties": {
+        "type": { "const": "code" },
+        "lang": { "type": "string" },
+        "caption": { "type": "string" },
+        "lines": {
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 18,
+          "items": { "type": "string" }
+        }
+      }
+    },
+    "tableBlock": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["type", "headers", "rows"],
+      "properties": {
+        "type": { "const": "table" },
+        "headers": {
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 4,
+          "items": { "type": "string" }
+        },
+        "rows": {
+          "type": "array",
+          "maxItems": 8,
+          "items": {
+            "type": "array",
+            "minItems": 1,
+            "maxItems": 4,
+            "items": { "type": "string" }
+          }
+        }
+      }
+    },
+    "quoteBlock": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["type", "text"],
+      "properties": {
+        "type": { "const": "quote" },
+        "text": { "type": "string", "minLength": 1 },
+        "cite": { "type": "string" }
+      }
+    },
+    "imageBlock": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["type", "src"],
+      "properties": {
+        "type": { "const": "image" },
+        "src": { "type": "string", "minLength": 1 },
+        "alt": { "type": "string" },
+        "caption": { "type": "string" }
+      }
+    },
+    "formulaBlock": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["type", "latex"],
+      "properties": {
+        "type": { "const": "formula" },
+        "latex": { "type": "string", "minLength": 1 },
+        "fallbackText": { "type": "string" }
+      }
+    }
+  }
+}

@@ -32,12 +32,12 @@ public interface PptTemplateService {
     Long saveTemplate(PptTemplateSaveRequest request);
 
     /**
-     * 外观主题列表（4 套预置 CSS 主题，常量返回不查库）
+     * 外观主题列表（读 teach_ppt_theme，附带 3 个代表色色卡）
      */
     List<ThemeBriefResponse> listThemes();
 
     /**
-     * 外观主题详情（含 css_text 全文）
+     * 外观主题详情（含主题令牌 tokens 与 2 页示例 DrawOp）
      */
     @NotNull(message = "主题编码不能为空")
     ThemeDetailResponse getThemeDetail(String code);

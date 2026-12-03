@@ -1,2 +1,3 @@
 com.amlve.common.security.config.CommonSecurityAutoConfiguration
 com.amlve.common.security.config.SecurityTokenAutoConfiguration
+com.amlve.common.security.config.ConfigHotReloadAutoConfiguration

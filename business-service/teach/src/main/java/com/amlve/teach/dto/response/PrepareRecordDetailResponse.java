@@ -28,22 +28,14 @@ public class PrepareRecordDetailResponse {
     /** 上机实训方案（Markdown） */
     private String lab;
 
-    /** PPT原始Markdown内容 */
-    private String pptxMd;
-
-    /** 是否有 PPT 正文（pptx_md 非空）：为 true 即可点击下载，文件没转出来时下载接口会现场补生成 */
-    private Boolean hasPptMd;
-
     /**
-     * PPT 三态：0=无课件内容，1=有正文·文件未产出，2=文件就绪（与列表接口口径一致）
+     * PPT 三态：0=无课件，1=有课件·文件未产出，2=文件就绪（与列表接口口径一致）
      */
     private Integer pptStatus;
 
     /**
      * PPT文件路径。
-     * <p>
-     * 仅在文件真实存在（pptStatus=2）时返回；异步转换未完成或文件已被清理时返回 null，
-     * 不把会 404 的死链给前端——前端此时应按 hasPptMd/pptStatus 展示「待生成」并调下载接口触发补生成。
+     * 仅在文件真实存在（pptStatus=2）时返回；否则返回 null，前端按需调下载接口触发补生成。
      */
     private String pptxUrl;
 
@@ -61,4 +53,16 @@ public class PrepareRecordDetailResponse {
 
     /** 备课时间 */
     private LocalDateTime createTime;
+
+    /** 拆页后页数；null 表示无 IR */
+    private Integer slideCount;
+
+    /** 生成时使用的主题码（预览需要） */
+    private String themeCode;
+
+    /** 主题令牌（预览着色与字体角色解析） */
+    private Object themeTokens;
+
+    /** 是否显示预览入口（与列表口径一致） */
+    private Boolean previewAvailable;
 }

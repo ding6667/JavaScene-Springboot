@@ -11,6 +11,7 @@ import feign.Util;
 import feign.codec.Decoder;
 
 import java.io.IOException;
+import java.lang.reflect.ParameterizedType;
 import java.lang.reflect.Type;
 
 /**
@@ -42,7 +43,7 @@ public class ResultFeignDecoder implements Decoder {
         boolean wrapped = root.has(CODE_FIELD) && root.has(DATA_FIELD);
 
         // 声明成 Result 的接口保持原样反序列化，不脱壳
-        if (type instanceof Class && Result.class.isAssignableFrom((Class<?>) type)) {
+        if (isResultType(type)) {
             return objectMapper.readValue(body, objectMapper.constructType(type));
         }
         if (!wrapped) {
@@ -53,7 +54,7 @@ public class ResultFeignDecoder implements Decoder {
         JsonNode code = root.get(CODE_FIELD);
         if (code.isNull() || code.asInt() != 200) {
             // 沿用提供方的业务码，交给 common-web 的全局异常处理器，语义与单体时一致
-            throw new BusinessException(code.asInt(), root.path("msg").asText());
+            throw new BusinessException(code.asInt(), root.path("message").asText(root.path("msg").asText()));
         }
         JsonNode data = root.get(DATA_FIELD);
         if (data.isNull()) {
@@ -61,5 +62,16 @@ public class ResultFeignDecoder implements Decoder {
         }
         JavaType javaType = objectMapper.constructType(type);
         return objectMapper.readValue(data.traverse(), javaType);
+    }
+
+    /** Result&lt;X&gt; 形式的返回类型是 ParameterizedType，只判 instanceof Class 会整体漏掉。 */
+    private static boolean isResultType(Type type) {
+        Class<?> raw = null;
+        if (type instanceof Class<?> c) {
+            raw = c;
+        } else if (type instanceof ParameterizedType pt && pt.getRawType() instanceof Class<?> c) {
+            raw = c;
+        }
+        return raw != null && Result.class.isAssignableFrom(raw);
     }
 }

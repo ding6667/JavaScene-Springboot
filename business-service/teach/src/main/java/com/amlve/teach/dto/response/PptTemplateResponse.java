@@ -21,7 +21,6 @@ public class PptTemplateResponse {
     private String themeCode;
 
     /** 预览图URL */
-    private String previewImage;
 
     /** 是否系统预设：0=自定义，1=系统 */
     private Integer isSystem;

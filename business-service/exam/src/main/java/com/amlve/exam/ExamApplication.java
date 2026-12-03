@@ -3,8 +3,11 @@ package com.amlve.exam;
 import org.springframework.boot.SpringApplication;
 import org.springframework.boot.autoconfigure.SpringBootApplication;
 import org.springframework.cloud.openfeign.EnableFeignClients;
+import org.springframework.scheduling.annotation.EnableAsync;
 
 @SpringBootApplication
+// @Async 需要显式开启，否则 @Async("examGradingExecutor") 静默退化为同步执行
+@EnableAsync
 @EnableFeignClients(basePackages = {
         "com.amlve.knowledgeapi.service",
         "com.amlve.agentquestionapi.service",

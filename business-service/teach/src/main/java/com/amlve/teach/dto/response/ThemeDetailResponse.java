@@ -4,7 +4,11 @@ package com.amlve.teach.dto.response;
 import lombok.Data;
 import lombok.experimental.Accessors;
 
+import com.fasterxml.jackson.databind.JsonNode;
+
 import java.io.Serializable;
+import java.util.List;
+import java.util.Map;
 
 /**
  * PPT 主题详情响应
@@ -33,8 +37,26 @@ public class ThemeDetailResponse implements Serializable {
      */
     private Integer version;
 
-    /** 主题 CSS 全文，前端注入 Shadow DOM 的 <style> 中 */
-    private String cssText;
+    /** 完整主题令牌（颜色/字体/字号阶/间距） */
+    private Map<String, Object> tokens;
+
+    /** 2 页示例 DrawOp（有 sample_json 用它，否则用内置 SampleDeck），供主题选择器即时预览 */
+    private List<DeckPreviewResponse.Page> samplePages;
+
+    /** 示例页渲染异常时的提示（samplePages 为空时给出） */
+    private String sampleError;
+
+    /** 是否教师自定义：1=是，0=系统预置 */
+    private Integer isCustom;
+
+    /** 当前用户是否可编辑 */
+    private Boolean editable;
+
+    /** 背景图令牌（可为空） */
+    private JsonNode bgImage;
+
+    /** 示例页引用的资产（背景图等） */
+    private List<DeckPreviewResponse.AssetRef> assets;
 
     // ---------------- 可选字段，按需保留 ----------------
 

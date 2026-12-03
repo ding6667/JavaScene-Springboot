@@ -1,8 +1,10 @@
 package com.amlve.agentqa.config;
 
+import com.amlve.common.dify.DifyProperties;
 import io.netty.channel.ChannelOption;
+import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
-import org.springframework.beans.factory.annotation.Value;
+import org.springframework.cloud.context.config.annotation.RefreshScope;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.http.HttpHeaders;
@@ -16,44 +18,29 @@ import java.time.Duration;
 /**
  * Dify 知识库通信配置
  * <p>
- * datasetApiKey 与 base-url 从 application.yml 读取：
- * <pre>
- * dify:
- *   base-url: http://your-dify-host/v1      # Dify 服务 API 端点（知识库页右上角"服务API"中可查看）
- *   dataset-api-key: dataset-xxxxxxxx       # 知识库 API 密钥
- *   dataset-id: xxxxxxxx-...                # 默认知识库ID（knowledge 模块读取）
- *   read-timeout: 120                       # 读取超时（秒）
- *   connect-timeout: 10                     # 连接超时（秒）
- * </pre>
+ * datasetApiKey / base-url / 超时来自 DifyProperties（Nacos 可热更新）；
+ * @RefreshScope 让 WebClient 在配置变化后重建，默认认证头随之更新。
  */
 @Slf4j
 @Configuration
+@RequiredArgsConstructor
 public class DifyClientConfig {
 
-    @Value("${dify.dataset-api-key}")
-    private String datasetApiKey;
-
-    @Value("${dify.base-url:https://api.dify.ai/v1}")
-    private String baseUrl;
-
-    /** 读取超时（秒），检索/上传大文档可能较慢，配置默认120 */
-    @Value("${dify.read-timeout:120}")
-    private long readTimeout;
-
-    /** 连接超时（秒） */
-    @Value("${dify.connect-timeout:10}")
-    private long connectTimeout;
+    private final DifyProperties difyProperties;
 
     @Bean("knowledgeDifyWebClient")
+    @RefreshScope
     public WebClient difyWebClient() {
+        String datasetApiKey = difyProperties.getDatasetApiKey();
         if (datasetApiKey == null || datasetApiKey.isBlank()) {
-            log.warn("dify.dataset-api-key 未配置，Dify 知识库接口将不可用，请在配置文件中配置");
+            log.warn("dify.dataset-api-key 未配置，Dify 知识库接口将不可用，请在 Nacos 配置中补齐");
         }
         HttpClient httpClient = HttpClient.create()
-                .responseTimeout(Duration.ofSeconds(readTimeout))
-                .option(ChannelOption.CONNECT_TIMEOUT_MILLIS, (int) Duration.ofSeconds(connectTimeout).toMillis());
+                .responseTimeout(Duration.ofSeconds(difyProperties.getReadTimeout()))
+                .option(ChannelOption.CONNECT_TIMEOUT_MILLIS,
+                        (int) Duration.ofSeconds(difyProperties.getConnectTimeout()).toMillis());
         return WebClient.builder()
-                .baseUrl(baseUrl)
+                .baseUrl(difyProperties.getBaseUrl())
                 .clientConnector(new ReactorClientHttpConnector(httpClient))
                 .defaultHeader(HttpHeaders.AUTHORIZATION, "Bearer " + datasetApiKey)
                 .defaultHeader(HttpHeaders.CONTENT_TYPE, MediaType.APPLICATION_JSON_VALUE)

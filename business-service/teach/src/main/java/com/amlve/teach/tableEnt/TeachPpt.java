@@ -20,9 +20,9 @@ public class TeachPpt extends BaseEntity {
     @TableId(type = IdType.AUTO)
     private Long id;
 
-    /** 关联教材章节ID */
-    @TableField("chapter_id")
-    private Long chapterId;
+    /** 关联备课记录ID */
+    @TableField("record_id")
+    private Long recordId;
 
     /** 文件名（含UUID） */
     @TableField("file_name")
@@ -31,14 +31,6 @@ public class TeachPpt extends BaseEntity {
     /** 文件存储路径 */
     @TableField("file_path")
     private String filePath;
-
-    /** PPT原始Markdown内容 */
-    @TableField("md_content")
-    private String mdContent;
-
-    /** 文件大小（字节） */
-    @TableField("file_size")
-    private Long fileSize;
 
     /** 下载次数 */
     @TableField("download_count")

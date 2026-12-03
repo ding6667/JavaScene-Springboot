@@ -12,14 +12,16 @@ import com.amlve.teach.dto.response.PrepareRecordDetailResponse;
 import com.amlve.teach.dto.response.PrepareRecordListResponse;
 import com.amlve.teach.enums.PrepareRecordStatusEnum;
 import com.amlve.teach.mapper.TeachPrepareRecordMapper;
+import com.amlve.teach.ppt.theme.PptThemeResolver;
+import com.amlve.teach.ppt.theme.ThemeTokenParser;
 import com.amlve.teach.service.TeachPrepareRecordService;
 import com.amlve.teach.tableEnt.TeachPrepareRecord;
 import com.amlve.teach.util.PptAvailabilityUtil;
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
+import com.fasterxml.jackson.databind.ObjectMapper;
 import jakarta.annotation.Resource;
 import lombok.extern.slf4j.Slf4j;
-import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 import org.springframework.util.StringUtils;
 
@@ -28,6 +30,10 @@ import java.nio.file.Path;
 import java.nio.file.Paths;
 import java.time.LocalDate;
 import java.time.format.DateTimeFormatter;
+import java.util.HashSet;
+import java.util.List;
+import java.util.Map;
+import java.util.Set;
 import java.util.UUID;
 import java.util.stream.Collectors;
 
@@ -51,9 +57,14 @@ public class TeachPrepareRecordServiceImpl implements TeachPrepareRecordService 
     @Resource
     private KnowledgeChapterApi knowledgeChapterApi;
 
-    /** 生成文件存储根目录（与 PPT 转换输出目录保持一致） */
-    @Value("${temp.commonFile}")
-    private String commonFileDir;
+    @Resource
+    private PptThemeResolver pptThemeResolver;
+
+    private static final ObjectMapper PREVIEW_MAPPER = new ObjectMapper();
+
+    /** 生成文件存储根目录（与 PPT 渲染输出目录保持一致） */
+    @Resource
+    private com.amlve.teach.config.TempProperties tempProperties;
 
     @Override
     public PrepareRecordListResponse listMyRecords(Long chapterId, Integer pageNum, Integer pageSize) {
@@ -65,23 +76,29 @@ public class TeachPrepareRecordServiceImpl implements TeachPrepareRecordService 
                 .eq(TeachPrepareRecord::getStatus, PrepareRecordStatusEnum.SUCCESS.getCode())
                 .eq(chapterId != null, TeachPrepareRecord::getChapterId, chapterId)
                 .orderByDesc(TeachPrepareRecord::getCreateTime);
+        // slides_json 是长文本 IR，列表不读取；previewAvailable 由 SQL 侧派生
+        wrapper.select(TeachPrepareRecord.class, f -> !"slides_json".equals(f.getColumn()));
         Page<TeachPrepareRecord> result = teachPrepareRecordMapper.selectPage(page, wrapper);
+
+        List<Long> ids = result.getRecords().stream().map(TeachPrepareRecord::getId).toList();
+        Set<Long> previewable = ids.isEmpty() ? Set.of()
+                : new HashSet<>(teachPrepareRecordMapper.selectPreviewableIds(ids));
 
         PrepareRecordListResponse response = new PrepareRecordListResponse();
         response.setTotal(result.getTotal());
         response.setPageNum(result.getCurrent());
         response.setPageSize(result.getSize());
-        response.setRecords(result.getRecords().stream().map(this::toListItem).collect(Collectors.toList()));
+        response.setRecords(result.getRecords().stream()
+                .map(record -> toListItem(record, previewable.contains(record.getId())))
+                .collect(Collectors.toList()));
         return response;
     }
 
     /**
      * 列表项转换：仅携带是否有值标记，不含材料全文。
-     * <p>
-     * PPT 按三态判定：只写「有正文」或只写「文件就绪」都会让前端误判——
-     * 异步转换未完成时 pptx_url 为空，若只看它，前端就会把「有正文、待转文件」的记录当成没有 PPT。
+     * PPT 按三态判定：IR 是否就绪 + 文件是否可读。
      */
-    private PrepareRecordListResponse.Item toListItem(TeachPrepareRecord record) {
+    private PrepareRecordListResponse.Item toListItem(TeachPrepareRecord record, boolean previewAvailable) {
         PrepareRecordListResponse.Item item = new PrepareRecordListResponse.Item();
         item.setId(record.getId());
         item.setChapterId(record.getChapterId());
@@ -90,10 +107,11 @@ public class TeachPrepareRecordServiceImpl implements TeachPrepareRecordService 
         item.setHasKeyPoints(StringUtils.hasText(record.getKeyPoints()));
         item.setHasHomework(StringUtils.hasText(record.getHomework()));
         item.setHasLab(StringUtils.hasText(record.getLab()));
-        item.setHasPptMd(PptAvailabilityUtil.hasMd(record.getPptxMd()));
-        int pptStatus = PptAvailabilityUtil.resolve(record.getPptxMd(), record.getPptxUrl());
+        int pptStatus = PptAvailabilityUtil.resolve(previewAvailable, record.getPptxUrl());
         item.setPptStatus(pptStatus);
         item.setHasPpt(pptStatus == PptAvailabilityUtil.STATUS_READY);
+        item.setSlideCount(record.getSlideCount());
+        item.setPreviewAvailable(previewAvailable);
         return item;
     }
 
@@ -108,10 +126,9 @@ public class TeachPrepareRecordServiceImpl implements TeachPrepareRecordService 
         response.setKeyPoints(record.getKeyPoints());
         response.setHomework(record.getHomework());
         response.setLab(record.getLab());
-        response.setPptxMd(record.getPptxMd());
         // PPT 三态与列表口径一致：文件未产出时 pptxUrl 返回 null，避免把会 404 的死链给前端
-        int pptStatus = PptAvailabilityUtil.resolve(record.getPptxMd(), record.getPptxUrl());
-        response.setHasPptMd(PptAvailabilityUtil.hasMd(record.getPptxMd()));
+        boolean hasIr = StringUtils.hasText(record.getSlidesJson());
+        int pptStatus = PptAvailabilityUtil.resolve(hasIr, record.getPptxUrl());
         response.setPptStatus(pptStatus);
         response.setPptxUrl(pptStatus == PptAvailabilityUtil.STATUS_READY ? record.getPptxUrl() : null);
         // templateId 待 teach_ppt / teach_prepare_record 增加 template_id 列后落库，当前降级返回 null
@@ -120,6 +137,13 @@ public class TeachPrepareRecordServiceImpl implements TeachPrepareRecordService 
         response.setStatusDesc(PrepareRecordStatusEnum.nameOf(record.getStatus()));
         response.setErrorMsg(record.getErrorMsg());
         response.setCreateTime(record.getCreateTime());
+        response.setSlideCount(record.getSlideCount());
+        String themeCode = StringUtils.hasText(record.getThemeCode())
+                ? record.getThemeCode() : pptThemeResolver.defaultThemeCode();
+        response.setThemeCode(themeCode);
+        response.setThemeTokens(PREVIEW_MAPPER.convertValue(
+                ThemeTokenParser.toJsonNode(pptThemeResolver.resolve(themeCode)), Map.class));
+        response.setPreviewAvailable(hasIr);
         return response;
     }
 
@@ -145,7 +169,7 @@ public class TeachPrepareRecordServiceImpl implements TeachPrepareRecordService 
         // 落盘留档 {temp.commonFile}/{yyyy}/{MM}/{dd}/{UUID}.docx，失败不影响导出
         try {
             String dateDir = LocalDate.now().format(DateTimeFormatter.ofPattern("yyyy/MM/dd"));
-            Path outputDir = Paths.get(commonFileDir, dateDir);
+            Path outputDir = Paths.get(tempProperties.getCommonFile(), dateDir);
             Files.createDirectories(outputDir);
             Files.write(Paths.get(outputDir.toString(), UUID.randomUUID() + ".docx"), wordBytes);
         } catch (Exception e) {
@@ -177,11 +201,9 @@ public class TeachPrepareRecordServiceImpl implements TeachPrepareRecordService 
             if (!StringUtils.hasText(name)) {
                 return fallback;
             }
-            // 文件名非法字符替换，防止落盘/下载失败
             String safe = name.replaceAll("[\\\\/:*?\"<>|\\s]", "_").trim();
             return safe + "_教案.docx";
         } catch (Exception e) {
-            // 章节名查询异常：降级保底文件名，不阻塞导出
             log.warn("教案文件名章节查询异常，降级保底: recordId={}, err={}", record.getId(), e.getMessage());
             return fallback;
         }

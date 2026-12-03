@@ -42,20 +42,19 @@ public class TeachPrepareRecord extends BaseEntity {
     /** 上机实训方案（Markdown） */
     private String lab;
 
-    /** PPT原始Markdown内容 */
-    @TableField("pptx_md")
-    private String pptxMd;
+    /** 完整 SlideDeck JSON（含 schemaVersion，权威 IR） */
+    @TableField("slides_json")
+    private String slidesJson;
 
-    /** PPT文件路径 */
+    /** 幻灯片页数（IR 拆页后结果；文件未产出也有值） */
+    @TableField("slide_count")
+    private Integer slideCount;
+
+    /** PPT文件路径（当前文件指针；文件补生成后回填） */
     @TableField("pptx_url")
     private String pptxUrl;
 
-    /**
-     * 生成 PPT 时使用的主题编码（teach_ppt_theme.theme_code）。
-     * <p>
-     * 只在生成时能确定，下载接口补生成文件时必须按这个主题还原样式，
-     * 否则教师选过非默认模板的记录会补出「换了皮肤」的 PPT。历史记录为空时按系统默认模板降级。
-     */
+    /** 生成 PPT 时使用的主题编码（teach_ppt_theme.theme_code），预览与补渲染按此还原 */
     @TableField("theme_code")
     private String themeCode;
 

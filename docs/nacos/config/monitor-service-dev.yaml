@@ -1,0 +1,7 @@
+# Data ID: monitor-service-dev.yaml   Group: DEFAULT_GROUP   Type: YAML
+server:
+  port: 8206
+
+app:
+  datasource:
+    db: javascene

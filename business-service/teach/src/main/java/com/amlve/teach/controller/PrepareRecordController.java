@@ -1,9 +1,11 @@
 package com.amlve.teach.controller;
 
 import com.amlve.common.request.Result;
+import com.amlve.teach.dto.response.DeckPreviewResponse;
 import com.amlve.teach.dto.response.LessonPlanExportData;
 import com.amlve.teach.dto.response.PrepareRecordDetailResponse;
 import com.amlve.teach.dto.response.PrepareRecordListResponse;
+import com.amlve.teach.service.PptPreviewService;
 import com.amlve.teach.service.TeachPrepareRecordService;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import jakarta.servlet.http.HttpServletResponse;
@@ -30,6 +32,7 @@ import java.nio.charset.StandardCharsets;
 public class PrepareRecordController {
 
     private final TeachPrepareRecordService teachPrepareRecordService;
+    private final PptPreviewService pptPreviewService;
     private final ObjectMapper objectMapper;
 
     /** 备课记录分页列表（本人成功记录，chapterId 可选筛选） */
@@ -57,6 +60,16 @@ public class PrepareRecordController {
     @GetMapping("/status")
     public Result<Integer> status(@RequestParam Long id) {
         return Result.success(teachPrepareRecordService.getRecordStatus(id));
+    }
+
+    /**
+     * PPT 在线预览（DrawOp 序列，不生成文件）。
+     * 业务结果统一 HTTP 200：code=3002 不可预览（前端隐藏入口）、3003 构建失败（弹层内重试）。
+     */
+    @PreAuthorize("hasRole('TEACHER')")
+    @GetMapping("/preview")
+    public Result<DeckPreviewResponse> preview(@RequestParam Long recordId) {
+        return pptPreviewService.preview(recordId);
     }
 
     /** 教案导出 Word 文件流（.docx） */

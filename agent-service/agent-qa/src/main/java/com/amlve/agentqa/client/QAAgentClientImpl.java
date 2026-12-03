@@ -1,6 +1,7 @@
 package com.amlve.agentqa.client;
 
 import com.amlve.common.constant.ErrorMessageConstant;
+import com.amlve.common.dify.DifyProperties;
 import com.amlve.common.dify.DifyWorkflowClient;
 import com.amlve.agentqa.constant.DifyConstant;
 import com.amlve.agentqaapi.service.QAAgentClient;
@@ -15,7 +16,7 @@ import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
-import org.springframework.beans.factory.annotation.Value;
+import jakarta.annotation.Resource;
 import org.springframework.http.codec.ServerSentEvent;
 import org.springframework.stereotype.Service;
 import reactor.core.publisher.Flux;
@@ -86,8 +87,8 @@ public class QAAgentClientImpl implements QAAgentClient {
      * 答疑工作流应用密钥（app- 开头）：优先读 dify.workflow-api-key，
      * 未配置时回落到 dify.api-key（需与队长确认工作流应用的实际密钥）
      */
-    @Value("${dify.qa-api-key}")
-    private String qaApiKey;
+    @Resource
+    private DifyProperties difyProperties;
 
     @Override
     public Result<DifyDocumentVO> createDocumentByText(String datasetId, String documentName, String text) {
@@ -161,6 +162,7 @@ public class QAAgentClientImpl implements QAAgentClient {
     @Override
     public Result<QaWorkflowAnswerVO> answer(String chapterId, String userQuery) {
         log.info("Dify 答疑工作流: chapterId={}, userQuery={}", chapterId, userQuery);
+        String qaApiKey = difyProperties.getQaApiKey();
         if (qaApiKey == null || qaApiKey.isBlank()) {
             throw new BusinessException(ErrorMessageConstant.AGENT_UNAVAILABLE);
         }
@@ -174,6 +176,7 @@ public class QAAgentClientImpl implements QAAgentClient {
 
     public Flux<String> answerStream(String chapterId, String userQuery) {
         log.info("Dify 答疑工作流(流式): chapterId={}, userQuery={}", chapterId, userQuery);
+        String qaApiKey = difyProperties.getQaApiKey();
         if (qaApiKey == null || qaApiKey.isBlank()) {
             return Flux.error(new BusinessException(
                     "Dify 工作流 API 密钥未配置（dify.qa-api-key 或 dify.api-key）"));

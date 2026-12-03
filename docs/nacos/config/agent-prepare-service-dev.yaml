@@ -1,0 +1,7 @@
+# Data ID: agent-prepare-service-dev.yaml   Group: DEFAULT_GROUP   Type: YAML
+server:
+  port: 8102
+
+app:
+  datasource:
+    db: javascene

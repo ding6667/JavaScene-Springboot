@@ -22,7 +22,7 @@ import com.baomidou.mybatisplus.core.toolkit.Wrappers;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
-import org.springframework.beans.factory.annotation.Value;
+import com.amlve.system.config.AppProperties;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -60,8 +60,7 @@ public class StudentInfoServiceImpl implements StudentInfoService {
     private final PasswordEncoder passwordEncoder;
     private final RoleService roleService;
 
-    @Value("${app.user.default-password:123456}")
-    private String defaultPassword;
+    private final AppProperties appProperties;
 
     @Override
     public StudentInfoResponse getByUserId(Long userId) {
@@ -313,7 +312,7 @@ public class StudentInfoServiceImpl implements StudentInfoService {
         }
 
         String password = parts.length > 2 && StringUtils.hasText(parts[2].trim())
-                ? parts[2].trim() : defaultPassword;
+                ? parts[2].trim() : appProperties.getUser().getDefaultPassword();
 
         User user = new User();
         user.setUsername(studentNo);

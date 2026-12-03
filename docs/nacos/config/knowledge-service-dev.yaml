@@ -1,0 +1,10 @@
+# Data ID: knowledge-service-dev.yaml   Group: DEFAULT_GROUP   Type: YAML
+server:
+  port: 8205
+
+app:
+  datasource:
+    db: javascene_knowledge
+
+dify:
+  dataset-id: "114fec12-c227-4ce8-934a-9a4bc5294fe6"

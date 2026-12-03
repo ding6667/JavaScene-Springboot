@@ -1,5 +1,6 @@
 package com.amlve.agentscore.client;
 
+import com.amlve.common.dify.DifyProperties;
 import com.amlve.common.dify.DifyWorkflowClient;
 import com.amlve.agentscoreapi.enumeration.ErrorTypeEnum;
 import com.amlve.agentscoreapi.dto.request.ScoreEvaluateRequest;
@@ -11,7 +12,7 @@ import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
-import org.springframework.beans.factory.annotation.Value;
+import jakarta.annotation.Resource;
 import org.springframework.stereotype.Component;
 
 import java.util.ArrayList;
@@ -36,13 +37,14 @@ public class ScoreClientImpl {
 
     private final DifyWorkflowClient difyClient;
 
-    @Value("${dify.score-api-key:}")
-    private String scoreApiKey;
+    @Resource
+    private DifyProperties difyProperties;
 
     public ScoreEvaluateResponse evaluate(ScoreEvaluateRequest request) {
         // 入参由 exam / study 两个调用方现场构造，fullScore 一律来自 String.valueOf(题目分值)，
         // 原先两道判空校验分支不可达，且抛 IllegalArgumentException 会被兜底成
         // 「系统异常，请稍后重试」，消息反而到不了用户，故移除
+        String scoreApiKey = difyProperties.getScoreApiKey();
         if (scoreApiKey == null || scoreApiKey.isBlank()) {
             log.warn("评分智能体未配置密钥（dify.score-api-key），本次无法批改");
             throw new BusinessException(ErrorMessageConstant.AI_GRADING_UNAVAILABLE);
