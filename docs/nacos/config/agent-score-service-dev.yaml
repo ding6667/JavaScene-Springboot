@@ -1,0 +1,10 @@
+# Data ID: agent-score-service-dev.yaml   Group: DEFAULT_GROUP   Type: YAML
+server:
+  port: 8105
+
+app:
+  datasource:
+    db: javascene
+
+dify:
+  score-api-key: "app-gPEioIdfwrHK6yeN5L55jAvo"

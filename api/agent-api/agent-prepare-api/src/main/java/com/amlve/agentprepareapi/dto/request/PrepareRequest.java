@@ -82,6 +82,9 @@ public class PrepareRequest {
 
         /** 每页代码块上限 */
         private String codeBlockMax;
+
+        /** 页数校验最大生成次数（teach 从 Nacos 配置取值透传，工作流可见） */
+        private String maxAttempts;
     }
 
     /**

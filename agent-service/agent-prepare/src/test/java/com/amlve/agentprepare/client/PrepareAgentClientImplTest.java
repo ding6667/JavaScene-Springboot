@@ -1,5 +1,6 @@
 package com.amlve.agentprepare.client;
 
+import com.amlve.common.dify.DifyProperties;
 import com.amlve.common.dify.DifyWorkflowClient;
 import com.amlve.agentprepareapi.dto.request.PrepareRequest;
 import com.amlve.agentprepareapi.dto.request.TeachingMaterialDTO;
@@ -36,12 +37,18 @@ class PrepareAgentClientImplTest {
 
     private static final String API_KEY = "app-test-key";
 
-    /** 配置密钥并构造默认全开请求 */
+    /** 配置密钥（DifyProperties 热读）并构造默认全开请求 */
     private PrepareRequest buildRequest() {
-        ReflectionTestUtils.setField(client, "prepareApiKey", API_KEY);
+        setPrepareApiKey(API_KEY);
         PrepareRequest request = new PrepareRequest();
         request.setChapterId(5L);
         return request;
+    }
+
+    private void setPrepareApiKey(String key) {
+        DifyProperties properties = new DifyProperties();
+        properties.setPrepareApiKey(key);
+        ReflectionTestUtils.setField(client, "difyProperties", properties);
     }
 
     /** 构造素材 DTO（字段值即 knowledge 模块产出的 JSON 字符串） */
@@ -57,11 +64,11 @@ class PrepareAgentClientImplTest {
                 .build();
     }
 
-    /** Dify blocking 成功响应（结束节点变量 output 包裹五字段） */
-    private String successResponse(String lessonPlan, String pptxMd) {
+    /** Dify blocking 成功响应（结束节点变量 output 包裹五字段，PPT 为 slides 数组） */
+    private String successResponse(String lessonPlan) {
         return "{\"data\":{\"status\":\"succeeded\",\"outputs\":{\"output\":{"
                 + "\"lesson_plan\":\"" + lessonPlan + "\","
-                + "\"pptx_md\":\"" + pptxMd + "\","
+                + "\"slides\":[{\"layout\":\"COVER\",\"title\":\"第5章 类与对象\"}],"
                 + "\"key_points\":\"## 教学重点\","
                 + "\"homework\":\"## 选择题\","
                 + "\"lab\":\"## 实训目标\"}}}}";
@@ -71,7 +78,7 @@ class PrepareAgentClientImplTest {
     void generate_shouldBuildThreeInputKeys_whenDifyConfigured() {
         PrepareRequest request = buildRequest();
         when(difyClient.runWorkflowBlocking(anyString(), anyMap()))
-                .thenReturn(successResponse("plan", "ppt"));
+                .thenReturn(successResponse("plan"));
 
         client.generate(request, buildMaterial());
 
@@ -97,7 +104,7 @@ class PrepareAgentClientImplTest {
         PrepareRequest request = buildRequest();
         request.setUserMessage(null);
         when(difyClient.runWorkflowBlocking(anyString(), anyMap()))
-                .thenReturn(successResponse("plan", "ppt"));
+                .thenReturn(successResponse("plan"));
 
         client.generate(request, buildMaterial());
 
@@ -111,12 +118,12 @@ class PrepareAgentClientImplTest {
     @Test
     void generate_shouldParseFiveFields_fromNestedOutput() {
         when(difyClient.runWorkflowBlocking(anyString(), anyMap()))
-                .thenReturn(successResponse("## 教案内容", "# PPT --- # 第二页"));
+                .thenReturn(successResponse("## 教案内容"));
 
         PrepareResponse response = client.generate(buildRequest(), buildMaterial()).getData();
 
         assertThat(response.getLessonPlan()).isEqualTo("## 教案内容");
-        assertThat(response.getPptx()).contains("第二页");
+        assertThat(response.getSlides()).contains("COVER");
         assertThat(response.getKeyPoints()).isEqualTo("## 教学重点");
         assertThat(response.getHomework()).isEqualTo("## 选择题");
         assertThat(response.getLab()).isEqualTo("## 实训目标");
@@ -126,14 +133,14 @@ class PrepareAgentClientImplTest {
     void generate_shouldFallbackToFlatOutputs_whenNoOutputWrapper() {
         // 兼容工作流调整：outputs 直取五字段（无 output 包裹层）
         String flatResponse = "{\"data\":{\"status\":\"succeeded\",\"outputs\":{"
-                + "\"lesson_plan\":\"plan\",\"pptx_md\":\"ppt\",\"key_points\":\"kp\","
-                + "\"homework\":\"hw\",\"lab\":\"lab\"}}}";
+                + "\"lesson_plan\":\"plan\",\"slides\":[{\"layout\":\"BULLETS\",\"title\":\"页\"}],"
+                + "\"key_points\":\"kp\",\"homework\":\"hw\",\"lab\":\"lab\"}}}";
         when(difyClient.runWorkflowBlocking(anyString(), anyMap())).thenReturn(flatResponse);
 
         PrepareResponse response = client.generate(buildRequest(), buildMaterial()).getData();
 
         assertThat(response.getLessonPlan()).isEqualTo("plan");
-        assertThat(response.getPptx()).isEqualTo("ppt");
+        assertThat(response.getSlides()).contains("BULLETS");
     }
 
     @Test
@@ -152,7 +159,7 @@ class PrepareAgentClientImplTest {
         PrepareRequest request = buildRequest();
         request.setHomework("0");
         when(difyClient.runWorkflowBlocking(anyString(), anyMap()))
-                .thenReturn(successResponse("plan", "ppt"));
+                .thenReturn(successResponse("plan"));
 
         PrepareResponse response = client.generate(request, buildMaterial()).getData();
 
@@ -163,14 +170,14 @@ class PrepareAgentClientImplTest {
     @Test
     void generate_shouldReturnMock_whenApiKeyBlank() {
         // 密钥未配置：走 Mock 兜底，不发起 Dify 调用
-        ReflectionTestUtils.setField(client, "prepareApiKey", "");
+        setPrepareApiKey("");
         PrepareRequest request = new PrepareRequest();
         request.setChapterId(3L);
 
         PrepareResponse response = client.generate(request, buildMaterial()).getData();
 
         assertThat(response.getLessonPlan()).contains("第3章");
-        assertThat(response.getPptx()).contains("---");
+        assertThat(response.getSlides()).contains("COVER");
         verify(difyClient, org.mockito.Mockito.never()).runWorkflowBlocking(anyString(), anyMap());
     }
 
@@ -178,7 +185,7 @@ class PrepareAgentClientImplTest {
     void generate_shouldHandleNullMaterial() {
         // 素材为 null（如调用方未传）：reference 各键为空字符串，不阻断
         when(difyClient.runWorkflowBlocking(anyString(), anyMap()))
-                .thenReturn(successResponse("plan", "ppt"));
+                .thenReturn(successResponse("plan"));
 
         PrepareResponse response = client.generate(buildRequest(), null).getData();
 
@@ -213,7 +220,7 @@ class PrepareAgentClientImplTest {
         homeworkConfig.setQuestionBank("[]");
         request.setHomeworkConfig(homeworkConfig);
         when(difyClient.runWorkflowBlocking(anyString(), anyMap()))
-                .thenReturn(successResponse("plan", "ppt"));
+                .thenReturn(successResponse("plan"));
 
         client.generate(request, buildMaterial());
 
@@ -245,7 +252,7 @@ class PrepareAgentClientImplTest {
     void generate_shouldPassEmptyConfigMaps_whenConfigsNull() {
         // 三 config 均为 null：键仍存在且为空 map，由工作流代码节点兜底默认值
         when(difyClient.runWorkflowBlocking(anyString(), anyMap()))
-                .thenReturn(successResponse("plan", "ppt"));
+                .thenReturn(successResponse("plan"));
 
         client.generate(buildRequest(), buildMaterial());
 

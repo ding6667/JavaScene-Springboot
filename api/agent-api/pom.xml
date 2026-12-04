@@ -15,6 +15,7 @@
     <description>Agent 域 API 聚合</description>
 
     <modules>
+        <module>agent-analysis-api</module>
         <module>agent-code-api</module>
         <module>agent-prepare-api</module>
         <module>agent-qa-api</module>

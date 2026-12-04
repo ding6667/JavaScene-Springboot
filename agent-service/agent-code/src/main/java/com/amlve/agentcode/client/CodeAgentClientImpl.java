@@ -1,5 +1,6 @@
 package com.amlve.agentcode.client;
 
+import com.amlve.common.dify.DifyProperties;
 import com.amlve.common.dify.DifyWorkflowClient;
 import com.amlve.agentcodeapi.dto.request.CodeDebugRequest;
 import com.amlve.agentcodeapi.dto.response.CodeDebugResponse;
@@ -18,7 +19,7 @@ import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
-import org.springframework.beans.factory.annotation.Value;
+import jakarta.annotation.Resource;
 import org.springframework.stereotype.Service;
 
 import java.util.ArrayList;
@@ -51,13 +52,14 @@ public class CodeAgentClientImpl {
     private static final ObjectMapper OBJECT_MAPPER = new ObjectMapper()
             .configure(DeserializationFeature.FAIL_ON_UNKNOWN_PROPERTIES, false);
 
-    /** 代码调试工作流应用密钥（app- 开头） */
-    @Value("${dify.code-api-key:}")
-    private String apiKey;
+    /** Dify 配置（密钥按调用时读取，支持 Nacos 热更新） */
+    @Resource
+    private DifyProperties difyProperties;
 
     private final DifyWorkflowClient difyClient;
 
     public Result<CodeDebugResponse> debug(CodeDebugRequest request) {
+        String apiKey = difyProperties.getCodeApiKey();
         if (apiKey == null || apiKey.isBlank()) {
             log.warn("代码调试智能体未配置密钥（dify.code-api-key），本次不提供 AI 分析");
             return Result.error(ErrorMessageConstant.AI_DEBUG_UNAVAILABLE);

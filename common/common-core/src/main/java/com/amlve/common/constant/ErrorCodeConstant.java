@@ -3,6 +3,14 @@ package com.amlve.common.constant;
 public class ErrorCodeConstant {
 
     public static final int UNAUTHORIZED = 401;
+    /** HTTP 400：参数校验失败 */
+    public static final int BAD_REQUEST = 400;
+    /** HTTP 404：接口/资源不存在 */
+    public static final int NOT_FOUND_HTTP = 404;
+    /** HTTP 429：请求限流 */
+    public static final int TOO_MANY_REQUESTS = 429;
+    /** HTTP 503：服务繁忙/熔断降级 */
+    public static final int SERVICE_UNAVAILABLE = 503;
     // ===== 通用错误码（1000-1999） =====
 
     /**
@@ -81,6 +89,36 @@ public class ErrorCodeConstant {
 
     //未知错误
     public static final int UNKNOWN_ERROR = 3001;
+
+    /**
+     * PPT 预览不可用（无 IR / renderVersion=0 / 历史记录未补生成）
+     * 前端据此隐藏预览入口，不弹错误
+     */
+    public static final int PPT_PREVIEW_UNSUPPORTED = 3002;
+
+    /**
+     * PPT 预览 DrawOp 构建失败（IR 存在但本次构建异常）
+     * 前端弹层内提示重试，保留下载
+     */
+    public static final int PPT_PREVIEW_BUILD_FAILED = 3003;
+
+    /** 主题令牌/示例数据校验失败（字段级 errors 随消息返回） */
+    public static final int PPT_THEME_TOKEN_INVALID = 3004;
+
+    /** 背景图类型/体积/像素非法 */
+    public static final int PPT_THEME_BG_IMAGE_INVALID = 3005;
+
+    /** 主题背景图资产不存在或已清理 */
+    public static final int PPT_THEME_ASSET_NOT_FOUND = 3006;
+
+    /** 系统主题只读 / 非本人主题，不可编辑 */
+    public static final int PPT_THEME_NOT_EDITABLE = 3007;
+
+    /** 主题版本冲突（多标签页并发保存） */
+    public static final int PPT_THEME_VERSION_CONFLICT = 3008;
+
+    /** 主题预览渲染失败 */
+    public static final int PPT_THEME_PREVIEW_FAILED = 3009;
     public static final int ACCESS_DENIED = 403;
     public static final int ERROR = 500;
 }

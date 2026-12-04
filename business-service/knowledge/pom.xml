@@ -13,6 +13,11 @@
     <name>knowledge</name>
 
     <dependencies>
+        <!-- Dify 配置属性（知识库 ID / 密钥热更新） -->
+        <dependency>
+            <groupId>com.amlve</groupId>
+            <artifactId>common-dify</artifactId>
+        </dependency>
         <dependency>
             <groupId>com.amlve</groupId>
             <artifactId>knowledge-api</artifactId>

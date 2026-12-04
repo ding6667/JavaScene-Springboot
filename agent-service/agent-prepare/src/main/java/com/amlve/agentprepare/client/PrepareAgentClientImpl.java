@@ -1,6 +1,7 @@
 package com.amlve.agentprepare.client;
 
 import com.amlve.common.constant.ErrorMessageConstant;
+import com.amlve.common.dify.DifyProperties;
 import com.amlve.common.dify.DifyWorkflowClient;
 import com.amlve.agentprepareapi.dto.request.PrepareRequest;
 import com.amlve.agentprepareapi.dto.request.TeachingMaterialDTO;
@@ -15,7 +16,7 @@ import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
-import org.springframework.beans.factory.annotation.Value;
+import jakarta.annotation.Resource;
 import org.springframework.stereotype.Service;
 
 import java.util.HashMap;
@@ -40,12 +41,9 @@ public class PrepareAgentClientImpl {
 
     private final DifyWorkflowClient difyClient;
 
-    /**
-     * 备课工作流应用密钥（app- 开头）：优先读 dify.prepare-api-key，
-     * 未配置时回落 dify.api-key；两者均空则走 Mock 兜底
-     */
-    @Value("${dify.prepare-api-key}")
-    private String prepareApiKey;
+    /** Dify 配置（密钥按调用时读取，支持 Nacos 热更新） */
+    @Resource
+    private DifyProperties difyProperties;
 
     /** 工作流开始节点新增入参键（snake_case，与工作流 v2 契约一致，键名常量收敛） */
     private static final String KEY_PPT_CONFIG = "ppt_config";
@@ -55,6 +53,7 @@ public class PrepareAgentClientImpl {
 
     public Result<PrepareResponse> generate(PrepareRequest request, TeachingMaterialDTO teachingMaterial) {
         // 密钥未配置：Mock 兜底，返回模板材料
+        String prepareApiKey = difyProperties.getPrepareApiKey();
         if (prepareApiKey == null || prepareApiKey.isBlank()) {
             log.warn("未配置 dify.prepare-api-key，备课智能体走 Mock 兜底返回模板材料");
             return Result.success(mockGenerate(request));
@@ -72,9 +71,9 @@ public class PrepareAgentClientImpl {
 
         // 3. 解析返回的五字段并组装响应
         PrepareResponse result = parseResponse(response, request);
-        log.info("备课智能体返回: chapterId={}, lessonPlanLen={}, pptxMdLen={}, keyPointsLen={}, homeworkLen={}, labLen={}",
+        log.info("备课智能体返回: chapterId={}, lessonPlanLen={}, slidesLen={}, keyPointsLen={}, homeworkLen={}, labLen={}",
                 request.getChapterId(),
-                len(result.getLessonPlan()), len(result.getPptx()), len(result.getKeyPoints()),
+                len(result.getLessonPlan()), len(result.getSlides()), len(result.getKeyPoints()),
                 len(result.getHomework()), len(result.getLab()));
         return Result.success(result);
     }
@@ -127,6 +126,7 @@ public class PrepareAgentClientImpl {
             map.put("includeOutline", nullToEmpty(config.getIncludeOutline()));
             map.put("includeSummary", nullToEmpty(config.getIncludeSummary()));
             map.put("codeBlockMax", nullToEmpty(config.getCodeBlockMax()));
+            map.put("maxAttempts", nullToEmpty(config.getMaxAttempts()));
         }
         return map;
     }
@@ -158,7 +158,7 @@ public class PrepareAgentClientImpl {
     /**
      * 解析工作流 blocking 响应：校验执行状态，提取五字段（空串归一化为 null）。
      * <p>
-     * 响应结构：{ data: { status, outputs: { output: {lesson_plan, pptx_md, key_points, homework, lab} }, error } }。
+     * 响应结构：{ data: { status, outputs: { output: {lesson_plan, slides, key_points, homework, lab} }, error } }。
      * 结束节点输出变量名为 output（套 LLM structured_output），兼容回落 outputs 直取。
      */
     private PrepareResponse parseResponse(String response, PrepareRequest request) {
@@ -182,7 +182,11 @@ public class PrepareAgentClientImpl {
 
             PrepareResponse result = new PrepareResponse();
             result.setLessonPlan(normalize(source.path("lesson_plan").asText(null)));
-            result.setPptx(normalize(source.path("pptx_md").asText(null)));
+            // PPT 唯一输出：结构化 slides 数组
+            JsonNode slidesNode = source.path("slides");
+            if (slidesNode.isArray() && !slidesNode.isEmpty()) {
+                result.setSlides(slidesNode.toString());
+            }
             result.setKeyPoints(normalize(source.path("key_points").asText(null)));
             result.setHomework(normalize(source.path("homework").asText(null)));
             result.setLab(normalize(source.path("lab").asText(null)));
@@ -191,7 +195,7 @@ public class PrepareAgentClientImpl {
                 result.setLessonPlan(null);
             }
             if (!isOn(request.getPptx())) {
-                result.setPptx(null);
+                result.setSlides(null);
             }
             if (!isOn(request.getKeyPoints())) {
                 result.setKeyPoints(null);
@@ -211,7 +215,7 @@ public class PrepareAgentClientImpl {
     }
 
     /**
-     * Mock 兜底：按请求开关返回模板备课材料（Marp 格式 PPT 大纲），供无 Dify 环境联调
+     * Mock 兜底：按请求开关返回模板备课材料（结构化 slides），供无 Dify 环境联调
      */
     private PrepareResponse mockGenerate(PrepareRequest request) {
         String chapter = "第" + request.getChapterId() + "章";
@@ -239,8 +243,31 @@ public class PrepareAgentClientImpl {
                     + "任务：基于本章知识点完成综合实操案例，并提交运行结果。");
         }
         if (isOn(request.getPptx())) {
-            // Mock 返回 Marp 格式 PPT 大纲（新契约 pptx 为 Markdown 源码，文件生成由 teach 负责）
-            response.setPptx("# " + chapter + "\n\n教学要点概览\n\n---\n\n# 本章内容\n\n1. 核心概念\n2. 典型示例\n3. 课后练习\n\n---\n\n# 总结\n\n巩固本章知识点");
+            // Mock 返回结构化 slides（与 Dify 新契约一致，文件生成由 teach 负责）
+            response.setSlides("""
+                [
+                  {"layout":"COVER","title":"%s 课件","subtitle":"Java程序设计基础（Mock）","showPageNo":false},
+                  {"layout":"AGENDA","title":"本节课内容","blocks":[
+                    {"type":"bullets","items":[
+                      {"text":"**核心概念**概述","weight":9},
+                      {"text":"**典型示例**演示","weight":8},
+                      {"text":"课后练习","weight":6}]}]},
+                  {"layout":"CODE","title":"典型示例","subtitle":"一个最简单的演示","blocks":[
+                    {"type":"code","lang":"java","caption":"Demo.java","lines":[
+                      "public class Demo {",
+                      "    public static void main(String[] args) {",
+                      "        System.out.println(\\"Hello JavaScene\\");",
+                      "    }",
+                      "}"]},
+                    {"type":"bullets","items":[
+                      {"text":"第1行：声明公开类，类名与文件名一致","weight":9},
+                      {"text":"第2-4行：main 方法为程序入口","weight":8}]}]},
+                  {"layout":"SUMMARY","title":"本章小结","blocks":[
+                    {"type":"bullets","items":[
+                      {"text":"掌握本章核心概念","weight":9},
+                      {"text":"能独立完成课后例题","weight":8}]},
+                    {"type":"quote","text":"多敲代码，是最好的学习方法"}]}
+                ]""".formatted(chapter));
         }
         return response;
     }

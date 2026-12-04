@@ -9,7 +9,7 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import io.jsonwebtoken.Claims;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
-import org.springframework.beans.factory.annotation.Value;
+import com.amlve.gateway.config.GatewayAuthProperties;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.core.io.buffer.DataBuffer;
 import org.springframework.http.HttpHeaders;
@@ -44,9 +44,8 @@ public class AuthGlobalFilter implements GlobalFilter, Ordered {
     private final TokenRevocationService tokenRevocationService;
     private final ObjectMapper objectMapper;
 
-    /** 免鉴权路径，Ant 风格，逗号分隔；登录注册等公开接口配在这里 */
-    @Value("${com.amlve.gateway.public-paths:}")
-    private List<String> publicPaths;
+    /** 免鉴权路径（配置属性实时读取，Nacos 热更新） */
+    private final GatewayAuthProperties gatewayAuthProperties;
 
     private final AntPathMatcher pathMatcher = new AntPathMatcher();
 
@@ -136,6 +135,7 @@ public class AuthGlobalFilter implements GlobalFilter, Ordered {
     }
 
     private boolean isPublic(String path) {
+        List<String> publicPaths = gatewayAuthProperties.getPublicPaths();
         return publicPaths.stream().anyMatch(pattern -> pathMatcher.match(pattern.trim(), path));
     }
 

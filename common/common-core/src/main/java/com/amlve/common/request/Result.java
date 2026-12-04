@@ -3,23 +3,31 @@ package com.amlve.common.request;
 import com.amlve.common.constant.ErrorCodeConstant;
 import com.amlve.common.constant.ErrorMessageConstant;
 import lombok.Data;
+import org.slf4j.MDC;
 
 @Data
 public class Result<T> {
     private int code;
     private String message;
     private T data;
+    /** 响应时间戳（毫秒） */
+    private long timestamp;
+    /** 请求链路 ID，取自 MDC；无请求上下文时为 null */
+    private String requestId;
 
-    public Result() {}
+    public Result() {
+        this.timestamp = System.currentTimeMillis();
+        this.requestId = MDC.get("requestId");
+    }
 
     public Result(int code, String message) {
+        this();
         this.code = code;
         this.message = message;
     }
 
     public Result(int code, String message, T data) {
-        this.code = code;
-        this.message = message;
+        this(code, message);
         this.data = data;
     }
 

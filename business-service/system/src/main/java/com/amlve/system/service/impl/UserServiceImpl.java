@@ -45,7 +45,7 @@ import org.springframework.security.authentication.DisabledException;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.security.core.Authentication;
 import org.springframework.security.core.GrantedAuthority;
-import org.springframework.beans.factory.annotation.Value;
+import com.amlve.system.config.AppProperties;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -67,14 +67,11 @@ public class UserServiceImpl extends ServiceImpl<UserMapper, User> implements Us
     private final JWTUtil jwtUtil;
     private final RoleService roleService;
 
-    @Value("${app.admin.init-key:}")
-    private String adminInitKey;
+    private final AppProperties appProperties;
 
     /**
      * 批量导入与管理员重置密码时的初始密码
      */
-    @Value("${app.user.default-password:123456}")
-    private String defaultPassword;
 
     private final PasswordEncoder passwordEncoder;
     private final AuthenticationManager authenticationManager;
@@ -133,6 +130,7 @@ public class UserServiceImpl extends ServiceImpl<UserMapper, User> implements Us
      */
     @Override
     public LoginResponse registerAdmin(AdminRegisterRequest request) {
+        String adminInitKey = appProperties.getAdmin().getInitKey();
         if (!StringUtils.hasText(adminInitKey) || !adminInitKey.equals(request.getAdminKey())) {
             log.warn("管理员注册被拒绝: 初始化密钥缺失或错误, 用户名: {}", request.getUsername());
             throw new BusinessException(ErrorCodeConstant.PERMISSION_DENIED, ErrorMessageConstant.ADMIN_INIT_KEY_INVALID);
@@ -263,9 +261,9 @@ public class UserServiceImpl extends ServiceImpl<UserMapper, User> implements Us
     @Transactional(rollbackFor = Exception.class)
     public String resetPassword(Long userId) {
         requireUser(userId);
-        writeNewPassword(userId, defaultPassword, "password_reset_by_admin");
+        writeNewPassword(userId, appProperties.getUser().getDefaultPassword(), "password_reset_by_admin");
         log.info("管理员[{}]重置用户密码: userId={}", SecurityUtils.getCurrentUsername(), userId);
-        return defaultPassword;
+        return appProperties.getUser().getDefaultPassword();
     }
 
     /**
@@ -290,7 +288,8 @@ public class UserServiceImpl extends ServiceImpl<UserMapper, User> implements Us
         User user = new User();
         user.setUsername(request.getUsername());
         user.setPassword(passwordEncoder.encode(
-                StringUtils.hasText(request.getPassword()) ? request.getPassword() : defaultPassword));
+                StringUtils.hasText(request.getPassword()) ? request.getPassword()
+                        : appProperties.getUser().getDefaultPassword()));
         user.setRealName(request.getRealName());
         user.setEmail(request.getEmail());
         user.setPhone(request.getPhone());

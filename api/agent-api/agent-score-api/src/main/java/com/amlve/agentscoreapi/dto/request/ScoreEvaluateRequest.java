@@ -58,4 +58,10 @@ public class ScoreEvaluateRequest {
      * 本题考查的知识点（逗号分隔，供 LLM 参考评分维度）
      */
     private String knowledgePoints;
+
+    /**
+     * 评分维度与权重，默认“功能:40,语法:20,逻辑:30,规范:10”
+     */
+    @Builder.Default
+    private String scoringDimensions = "功能:40,语法:20,逻辑:30,规范:10";
 }

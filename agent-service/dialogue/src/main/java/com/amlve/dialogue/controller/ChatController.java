@@ -17,7 +17,6 @@ import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.jetbrains.annotations.NotNull;
 import org.springframework.ai.tool.ToolCallback;
-import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.MediaType;
 import org.springframework.http.codec.ServerSentEvent;
 import org.springframework.security.crypto.encrypt.Encryptors;
@@ -40,11 +39,7 @@ import java.util.concurrent.atomic.AtomicInteger;
 @RequiredArgsConstructor
 public class ChatController {
 
-    @Value("${app.crypto.salt}")
-    private String salt;
-
-    @Value("${app.crypto.master-password}")
-    private String masterPassword;
+    private final com.amlve.common.security.config.CryptoProperties cryptoProperties;
 
     private final RouterLlmService routerService;
     private final AiService aiService;
@@ -81,7 +76,8 @@ public class ChatController {
 
         // ========== 分支 2：正常首次请求 ==========
         // 解密 API Key
-        TextEncryptor encryptor = Encryptors.text(masterPassword, salt);
+        TextEncryptor encryptor = Encryptors.text(
+                cryptoProperties.getMasterPassword(), cryptoProperties.getSalt());
         userApiKey = encryptor.decrypt(userApiKey);
         log.info("userApiKey: {}", userApiKey);
 

@@ -12,7 +12,7 @@ import com.baomidou.mybatisplus.core.toolkit.Wrappers;
 import com.baomidou.mybatisplus.spring.service.impl.ServiceImpl;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
-import org.springframework.beans.factory.annotation.Value;
+import com.amlve.common.security.config.CryptoProperties;
 import org.springframework.security.crypto.encrypt.Encryptors;
 import org.springframework.security.crypto.encrypt.TextEncryptor;
 import org.springframework.security.crypto.keygen.KeyGenerators;
@@ -29,11 +29,7 @@ public class SettingsServiceImpl extends ServiceImpl<SettingsMapper, UserConfig>
     private final SettingsMapper settingsMapper;
     private final StandardConfigMapper standardConfigMapper;
 
-    @Value("${app.crypto.salt}")
-    private String salt;
-
-    @Value("${app.crypto.master-password}")
-    private String masterPassword;
+    private final CryptoProperties cryptoProperties;
 
     @Override
     public SettingsResponse getCommonSettings(Long userId) {
@@ -52,7 +48,8 @@ public class SettingsServiceImpl extends ServiceImpl<SettingsMapper, UserConfig>
 
         if (existing != null) {
             if (existing.getConfigKey().equals(UserConfigKeyEnum.DIALOG_API_API_KEY.getConfigKey())){
-                TextEncryptor encryptor = Encryptors.text(masterPassword, salt);
+                TextEncryptor encryptor = Encryptors.text(
+                        cryptoProperties.getMasterPassword(), cryptoProperties.getSalt());
                 String encryptedApiKey = encryptor.encrypt(settingsRequest.getConfigValue());
                 log.info("{} -> {}", settingsRequest.getConfigValue(), encryptedApiKey);
                 existing.setConfigValue(encryptedApiKey);

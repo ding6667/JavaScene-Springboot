@@ -1,0 +1,10 @@
+# Data ID: agent-question-service-dev.yaml   Group: DEFAULT_GROUP   Type: YAML
+server:
+  port: 8104
+
+app:
+  datasource:
+    db: javascene
+
+dify:
+  question-api-key: "app-y6Ze5Tp9jFTDDKiKaSVp2mAn"

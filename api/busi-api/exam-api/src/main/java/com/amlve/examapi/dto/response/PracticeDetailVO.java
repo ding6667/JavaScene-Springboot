@@ -59,6 +59,12 @@ public class PracticeDetailVO {
      */
     private String lastAnswer;
 
+    /** 题型信封版本，当前 1 */
+    private Integer schemaVersion;
+
+    /** 题型独有数据（v1 schema） */
+    private JsonNode payload;
+
     @Data
     public static class TestCaseVO {
         private String input;

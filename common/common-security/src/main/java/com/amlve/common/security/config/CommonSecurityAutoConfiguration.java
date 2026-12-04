@@ -4,8 +4,8 @@ import com.amlve.common.constant.AuthHeaderConstant;
 import com.amlve.common.security.filter.HeaderAuthenticationFilter;
 import jakarta.annotation.PostConstruct;
 import jakarta.servlet.http.HttpServletResponse;
-import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.autoconfigure.AutoConfiguration;
+import org.springframework.boot.context.properties.EnableConfigurationProperties;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnClass;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnWebApplication;
 import org.springframework.boot.web.servlet.FilterRegistrationBean;
@@ -34,23 +34,8 @@ import org.springframework.util.StringUtils;
 @ConditionalOnClass(SecurityFilterChain.class)
 @EnableWebSecurity
 @EnableMethodSecurity(prePostEnabled = true)
+@EnableConfigurationProperties(SecurityProperties.class)
 public class CommonSecurityAutoConfiguration {
-
-    /**
-     * 免鉴权路径，逗号分隔。各服务按自身对外接口在 application.yml 里覆盖。
-     */
-    @Value("${com.amlve.security.exclude-paths:/api/user/auth/**}")
-    private String excludePaths;
-
-    @PostConstruct
-    public void warnIfNoExcludePaths() {
-        String[] paths = StringUtils.commaDelimitedListToStringArray(excludePaths);
-        for (String path : paths) {
-            if (!path.startsWith("/")) {
-                throw new IllegalStateException("com.amlve.security.exclude-paths 必须以 / 开头: " + path);
-            }
-        }
-    }
 
     @Bean
     public HeaderAuthenticationFilter headerAuthenticationFilter() {
@@ -84,13 +69,21 @@ public class CommonSecurityAutoConfiguration {
     @Bean
     public SecurityFilterChain securityFilterChain(HttpSecurity http,
                                                    HeaderAuthenticationFilter headerAuthenticationFilter,
-                                                   AccessDeniedHandler accessDeniedHandler) throws Exception {
+                                                   AccessDeniedHandler accessDeniedHandler,
+                                                   SecurityProperties securityProperties) throws Exception {
+        // 免鉴权路径：配置变更需重启才生效（安全链一次性装配）
+        String[] excluded = StringUtils.commaDelimitedListToStringArray(securityProperties.getExcludePaths());
+        for (String path : excluded) {
+            if (!path.startsWith("/")) {
+                throw new IllegalStateException("com.amlve.security.exclude-paths 必须以 / 开头: " + path);
+            }
+        }
         http
                 .csrf(AbstractHttpConfigurer::disable)
                 .sessionManagement(session -> session.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
                 .authorizeHttpRequests(auth -> auth
                         .requestMatchers(AuthHeaderConstant.INTERNAL_PATH + "/**").permitAll()
-                        .requestMatchers(StringUtils.commaDelimitedListToStringArray(excludePaths)).permitAll()
+                        .requestMatchers(excluded).permitAll()
                         .anyRequest().authenticated())
                 .addFilterBefore(headerAuthenticationFilter, UsernamePasswordAuthenticationFilter.class)
                 .exceptionHandling(ex -> ex.accessDeniedHandler(accessDeniedHandler));

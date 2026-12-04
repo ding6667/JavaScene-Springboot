@@ -57,7 +57,7 @@ public class KnowledgeContentServiceImpl implements KnowledgeContentService, Kno
     private final KnowledgeChapterMapper chapterMapper;
     private final KnowledgePointMapper pointMapper;
     private final QAAgentClient qaAgentClient;
-    private final Configuration configuration;
+    private final com.amlve.common.dify.DifyProperties difyProperties;
 
     @Override
     @Transactional(rollbackFor = Exception.class)
@@ -271,7 +271,7 @@ public class KnowledgeContentServiceImpl implements KnowledgeContentService, Kno
     }
 
     private String requireDatasetId() {
-        String datasetId = configuration.getDifyDatasetId();
+        String datasetId = difyProperties.getDatasetId();
         if (!StringUtils.hasText(datasetId)) {
             throw new BusinessException(ErrorMessageConstant.DATASET_ID_MISSING);
         }

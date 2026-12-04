@@ -1,0 +1,7 @@
+# Data ID: exam-service-dev.yaml   Group: DEFAULT_GROUP   Type: YAML
+server:
+  port: 8203
+
+app:
+  datasource:
+    db: javascene_exam

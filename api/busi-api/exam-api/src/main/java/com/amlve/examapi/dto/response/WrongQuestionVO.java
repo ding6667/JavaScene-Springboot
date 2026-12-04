@@ -1,5 +1,6 @@
 package com.amlve.examapi.dto.response;
 
+import com.fasterxml.jackson.databind.JsonNode;
 import lombok.Data;
 
 import java.time.LocalDateTime;
@@ -58,4 +59,10 @@ public class WrongQuestionVO {
 
     /** 最近答错时间 */
     private LocalDateTime lastWrongTime;
+
+    /** 题型信封版本，当前 1 */
+    private Integer schemaVersion;
+
+    /** 题型独有数据（v1 schema） */
+    private JsonNode payload;
 }

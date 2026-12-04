@@ -1,6 +1,7 @@
 package com.amlve.common.utils;
 
 import com.amlve.common.constant.ErrorMessageConstant;
+import com.amlve.common.util.config.PythonProperties;
 import com.amlve.common.exception.BusinessException;
 import com.amlve.common.constant.BusinessConstant;
 import lombok.AllArgsConstructor;
@@ -10,8 +11,6 @@ import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.apache.poi.ss.usermodel.*;
 import org.apache.poi.xssf.usermodel.XSSFWorkbook;
-import org.springframework.beans.factory.annotation.Value;
-import org.springframework.stereotype.Component;
 
 import java.io.BufferedReader;
 import java.io.ByteArrayOutputStream;
@@ -27,16 +26,10 @@ import java.util.UUID;
 import java.util.concurrent.TimeUnit;
 
 @Slf4j
-@Component
 @RequiredArgsConstructor
 public class FileFormatUtil {
-    @Value("${python.script.docx_to_md_path}")
-    private String pythonScriptPath;
-    @Value("${python.script.md_to_docx_path}")
-    private String mdToDocxScriptPath;
-    @Value("${python.exe}")
-    private String pythonExe;
 
+    private final PythonProperties pythonProperties;
 
     public Map<String, List<String>> word2Md(List<String> fileUrls) {
         log.info("开始转换Word文档为Markdown格式");
@@ -46,8 +39,8 @@ public class FileFormatUtil {
 
             for (String fileUrl : fileUrls) {
                 List<String> command = new ArrayList<>();
-                command.add(pythonExe);
-                command.add(pythonScriptPath);
+                command.add(pythonProperties.getExe());
+                command.add(pythonProperties.getScript().getDocxToMdPath());
                 command.add(fileUrl);
 
                 ProcessBuilder pb = new ProcessBuilder(command);
@@ -106,8 +99,8 @@ public class FileFormatUtil {
             log.info("Word 临时文件路径: {}", wordTempFile.toAbsolutePath());
 
             List<String> command = new ArrayList<>();
-            command.add(pythonExe);
-            command.add(mdToDocxScriptPath);
+            command.add(pythonProperties.getExe());
+            command.add(pythonProperties.getScript().getMdToDocxPath());
             command.add(jsonTempFile.toAbsolutePath().toString());
             command.add(wordTempFile.toAbsolutePath().toString());
 

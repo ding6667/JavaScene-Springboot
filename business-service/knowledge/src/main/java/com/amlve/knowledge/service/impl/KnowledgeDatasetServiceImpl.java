@@ -56,7 +56,7 @@ import java.util.concurrent.RejectedExecutionException;
 @RequiredArgsConstructor
 public class KnowledgeDatasetServiceImpl implements KnowledgeDatasetService {
 
-    private final Configuration configuration;
+    private final com.amlve.common.dify.DifyProperties difyProperties;
     private final QAAgentClient qaAgentClient;
     private final KnowledgeChapterMapper chapterMapper;
     private final KnowledgeContentMapper contentMapper;
@@ -483,7 +483,7 @@ public class KnowledgeDatasetServiceImpl implements KnowledgeDatasetService {
     }
 
     private String requireDatasetId() {
-        String datasetId = configuration.getDifyDatasetId();
+        String datasetId = difyProperties.getDatasetId();
         if (!StringUtils.hasText(datasetId)) {
             throw new BusinessException(ErrorMessageConstant.DATASET_ID_MISSING);
         }

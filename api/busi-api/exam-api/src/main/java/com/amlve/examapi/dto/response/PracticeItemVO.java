@@ -68,4 +68,10 @@ public class PracticeItemVO {
      * 学生是否收藏
      */
     private Boolean favorited;
+
+    /** 题型信封版本，当前 1 */
+    private Integer schemaVersion;
+
+    /** 题型独有数据（v1 schema） */
+    private JsonNode payload;
 }

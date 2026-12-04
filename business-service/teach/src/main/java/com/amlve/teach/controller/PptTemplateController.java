@@ -1,12 +1,16 @@
 package com.amlve.teach.controller;
 
 import com.amlve.common.request.Result;
+import com.amlve.common.utils.SecurityUtils;
+import com.amlve.teach.dto.request.PptTemplatePreviewRequest;
 import com.amlve.teach.dto.request.PptTemplateSaveRequest;
+import com.amlve.teach.dto.response.DeckPreviewResponse;
 import com.amlve.teach.dto.response.PptTemplateDetailVO;
 import com.amlve.teach.dto.response.PptTemplateResponse;
 import com.amlve.teach.dto.response.ThemeBriefResponse;
 import com.amlve.teach.dto.response.ThemeDetailResponse;
 import com.amlve.teach.service.PptTemplateService;
+import com.amlve.teach.service.PptThemeService;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.springframework.security.access.prepost.PreAuthorize;
@@ -23,6 +27,8 @@ import java.util.List;
 public class PptTemplateController {
 
     private final PptTemplateService pptTemplateService;
+
+    private final PptThemeService pptThemeService;
 
 
     /** 模板列表（系统模板 + 本人自定义模板，按 sort_order 升序） */
@@ -44,6 +50,13 @@ public class PptTemplateController {
     @PostMapping("/save")
     public Result<Long> save(@Valid @RequestBody PptTemplateSaveRequest request) {
         return Result.success(pptTemplateService.saveTemplate(request));
+    }
+
+    /** 模板骨架预览：structure_md（或已有模板）+ 主题（可叠加未保存令牌）→ DrawOp 页 */
+    @PreAuthorize("hasRole('TEACHER')")
+    @PostMapping("/preview")
+    public Result<DeckPreviewResponse> preview(@RequestBody PptTemplatePreviewRequest request) {
+        return Result.success(pptThemeService.previewTemplate(request, SecurityUtils.getUserId()));
     }
 
     // 主题简要信息

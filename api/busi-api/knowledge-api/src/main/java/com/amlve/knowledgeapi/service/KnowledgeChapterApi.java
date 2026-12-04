@@ -3,11 +3,13 @@ package com.amlve.knowledgeapi.service;
 import com.amlve.common.request.Result;
 import com.amlve.common.web.feign.FeignConfig;
 import com.amlve.knowledgeapi.dto.request.ChapterNamesRequest;
+import com.amlve.knowledgeapi.dto.request.KnowledgeVerifyBatchRequest;
 import com.amlve.knowledgeapi.dto.request.KnowledgeVerifyRequest;
 import com.amlve.knowledgeapi.dto.response.ChapterDTO;
 import com.amlve.knowledgeapi.dto.response.ChapterNameDTO;
 import com.amlve.knowledgeapi.dto.response.ChapterNamesResponse;
 import com.amlve.knowledgeapi.dto.response.KnowledgePointDTO;
+import com.amlve.knowledgeapi.dto.response.KnowledgeVerifyItemResult;
 import com.amlve.knowledgeapi.dto.response.KnowledgeVerifyResponse;
 import com.amlve.knowledgeapi.dto.response.TeachingMaterialDTO;
 import org.springframework.cloud.openfeign.FeignClient;
@@ -60,6 +62,12 @@ public interface KnowledgeChapterApi {
      */
     @PostMapping("/verify")
     Result<KnowledgeVerifyResponse> verify(@RequestBody KnowledgeVerifyRequest request);
+
+    /**
+     * 批量教材校验：单次最多 50 条，返回顺序与请求一致。
+     */
+    @PostMapping("/verifyBatch")
+    Result<List<KnowledgeVerifyItemResult>> verifyBatch(@RequestBody KnowledgeVerifyBatchRequest request);
 
     /**
      * 查询单个章节名称

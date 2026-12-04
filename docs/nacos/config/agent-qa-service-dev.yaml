@@ -1,0 +1,10 @@
+# Data ID: agent-qa-service-dev.yaml   Group: DEFAULT_GROUP   Type: YAML
+server:
+  port: 8103
+
+app:
+  datasource:
+    db: javascene_agent_qa
+
+dify:
+  qa-api-key: "app-YycWnZVme1RJDD9JMb401NDV"

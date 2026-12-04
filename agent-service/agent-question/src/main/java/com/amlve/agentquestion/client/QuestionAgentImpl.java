@@ -1,6 +1,7 @@
 package com.amlve.agentquestion.client;
 
 import com.amlve.common.constant.ErrorMessageConstant;
+import com.amlve.common.dify.DifyProperties;
 import com.amlve.common.dify.DifyWorkflowClient;
 import com.amlve.agentquestionapi.dto.request.QuestionGenerateRequest;
 import com.amlve.agentquestionapi.dto.response.QuestionGenerateResponse;
@@ -11,7 +12,7 @@ import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
-import org.springframework.beans.factory.annotation.Value;
+import jakarta.annotation.Resource;
 import org.springframework.stereotype.Service;
 
 import java.math.BigDecimal;
@@ -35,11 +36,12 @@ public class QuestionAgentImpl {
 
     private final DifyWorkflowClient difyClient;
 
-    @Value("${dify.question-api-key}")
-    private String questionApiKey;
+    @Resource
+    private DifyProperties difyProperties;
 
 
     public Result<QuestionGenerateResponse> generate(QuestionGenerateRequest request) {
+        String questionApiKey = difyProperties.getQuestionApiKey();
         if (questionApiKey == null || questionApiKey.isBlank()) {
             log.warn("未配置 dify.question-api-key，出题智能体走 Mock 兜底返回示例题");
             return Result.success(mockGenerate(request));

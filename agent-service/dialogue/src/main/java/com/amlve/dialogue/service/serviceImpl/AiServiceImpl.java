@@ -1,5 +1,6 @@
 package com.amlve.dialogue.service.serviceImpl;
 
+import com.amlve.dialogue.configuration.AiChatProperties;
 import com.amlve.dialogue.service.AiService;
 import lombok.RequiredArgsConstructor;
 import org.springframework.ai.chat.client.ChatClient;
@@ -8,7 +9,6 @@ import org.springframework.ai.openai.OpenAiChatModel;
 import org.springframework.ai.openai.OpenAiChatOptions;
 import org.springframework.ai.openai.api.OpenAiApi;
 import org.springframework.ai.tool.ToolCallback;
-import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 import reactor.core.publisher.Flux;
 
@@ -18,21 +18,10 @@ import java.util.List;
 @RequiredArgsConstructor
 public class AiServiceImpl implements AiService {
 
-    @Value("${spring.ai.openai.chat.options.temperature}")
-    private Double temperature;
-    @Value("${spring.ai.openai.chat.options.frequency-penalty}")
-    private Double frequencyPenalty;
-    @Value("${spring.ai.openai.chat.options.presence-penalty}")
-    private Double presencePenalty;
-    @Value("${spring.ai.openai.chat.options.max-tokens}")
-    private Integer maxTokens;
+    private final AiChatProperties aiChatProperties;
 
-    @Value("${spring.ai.openai.chat.options.model}")
-    private String model;
-    @Value("${spring.ai.openai.base-url}")
-    private String apiBase;
-
-    public ChatClient createChatClient(String model,String apiBase,String apiKey) {
+    public ChatClient createChatClient(String model, String apiBase, String apiKey) {
+        AiChatProperties.Options options = aiChatProperties.getChat().getOptions();
         return ChatClient.builder(OpenAiChatModel.builder()
                 .openAiApi(OpenAiApi.builder()
                         .baseUrl(apiBase)
@@ -40,17 +29,19 @@ public class AiServiceImpl implements AiService {
                         .build()
                 ).defaultOptions(OpenAiChatOptions.builder()
                                 .model(model)
-                                .temperature(temperature)
-                                .frequencyPenalty(frequencyPenalty)
-                                .presencePenalty(presencePenalty)
-                                .maxTokens(maxTokens)
+                                .temperature(options.getTemperature())
+                                .frequencyPenalty(options.getFrequencyPenalty())
+                                .presencePenalty(options.getPresencePenalty())
+                                .maxTokens(options.getMaxTokens())
                                 .build())
                 .build())
                 .build();
     }
 
     public ChatClient createChatClient(String apiKey) {
-        return createChatClient(model,apiBase,apiKey);
+        // 每次调用读取配置属性：Nacos 修改模型参数后无需重启
+        return createChatClient(aiChatProperties.getChat().getOptions().getModel(),
+                aiChatProperties.getBaseUrl(), apiKey);
     }
 
 

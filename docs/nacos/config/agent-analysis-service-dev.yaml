@@ -1,0 +1,7 @@
+# Data ID: agent-analysis-service-dev.yaml   Group: DEFAULT_GROUP   Type: YAML
+server:
+  port: 8106
+
+app:
+  datasource:
+    db: javascene

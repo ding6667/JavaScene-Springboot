@@ -36,6 +36,12 @@ public class WrongQuestionRetryDTO implements Serializable {
     /** 快照来源：1=题库版本，2=作业发布快照 */
     private Integer snapshotType;
 
+    /** 题型信封版本，当前 1 */
+    private Integer schemaVersion;
+
+    /** 题型独有数据（v1 schema） */
+    private JsonNode payload;
+
     // ==================== 作答视图（可下发） ====================
 
     private String content;

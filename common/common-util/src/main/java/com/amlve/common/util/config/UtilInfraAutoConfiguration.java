@@ -5,6 +5,7 @@ import com.amlve.common.utils.ZipUtil;
 import org.springframework.boot.autoconfigure.AutoConfiguration;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnMissingBean;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
+import org.springframework.boot.context.properties.EnableConfigurationProperties;
 import org.springframework.context.annotation.Bean;
 
 /**
@@ -12,6 +13,7 @@ import org.springframework.context.annotation.Bean;
  * 只有配置了 python.script.* 的服务（目前是 teach）才装配，避免其他服务因缺配置起不来。
  */
 @AutoConfiguration
+@EnableConfigurationProperties(PythonProperties.class)
 public class UtilInfraAutoConfiguration {
 
     @Bean
@@ -23,7 +25,7 @@ public class UtilInfraAutoConfiguration {
     @Bean
     @ConditionalOnMissingBean
     @ConditionalOnProperty("python.script.md_to_docx_path")
-    public FileFormatUtil fileFormatUtil() {
-        return new FileFormatUtil();
+    public FileFormatUtil fileFormatUtil(PythonProperties properties) {
+        return new FileFormatUtil(properties);
     }
 }

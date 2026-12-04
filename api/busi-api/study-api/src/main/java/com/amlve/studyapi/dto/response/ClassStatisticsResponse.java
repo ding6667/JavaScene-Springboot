@@ -1,5 +1,8 @@
 package com.amlve.studyapi.dto.response;
 
+import lombok.Data;
+
+@Data
 public class ClassStatisticsResponse {
     /**
      * 班级总人数

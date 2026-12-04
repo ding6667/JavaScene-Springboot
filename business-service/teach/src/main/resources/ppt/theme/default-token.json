@@ -1,0 +1,32 @@
+{
+  "colors": {
+    "bg": "#FFFFFF",
+    "surface": "#F4F6F9",
+    "accent": "#1A56A0",
+    "accentSoft": "#E8F0FA",
+    "heading": "#1A56A0",
+    "text": "#333333",
+    "textMuted": "#888888",
+    "border": "#D0D7DE",
+    "codeBg": "#2D2D2D",
+    "codeText": "#F8F8F2",
+    "tableHeaderBg": "#1A56A0",
+    "tableHeaderText": "#FFFFFF",
+    "danger": "#C7254E",
+    "success": "#1E8E5A"
+  },
+  "fonts": {
+    "heading": "Microsoft YaHei",
+    "body": "Microsoft YaHei",
+    "mono": "Consolas"
+  },
+  "scale": {
+    "coverTitle": 40, "title": 30, "subtitle": 20,
+    "body": 18, "bodySmall": 16, "bullet": 15, "caption": 12, "code": 13
+  },
+  "spacing": {
+    "marginX": 64, "titleTop": 44, "contentTop": 100,
+    "bulletGap": 8, "lineHeight": 1.4
+  },
+  "meta": { "name": "Java标准教学主题", "version": 1 }
+}

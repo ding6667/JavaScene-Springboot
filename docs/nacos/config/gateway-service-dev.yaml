@@ -1,0 +1,9 @@
+# Data ID: gateway-service-dev.yaml   Group: DEFAULT_GROUP   Type: YAML
+# 网关只做路由与鉴权，不接数据库；路由表在 application.yml（随代码评审）
+server:
+  port: 8080
+
+# dev 环境保留网关路由链路的调试日志（com.amlve 的 debug 级别已在 common-dev.yaml）
+logging:
+  level:
+    org.springframework.cloud.gateway: debug

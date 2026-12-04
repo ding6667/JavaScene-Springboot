@@ -24,13 +24,15 @@ public class PptTemplateSaveRequest {
     @Size(max = 500, message = "模板说明不能超过500字")
     private String description;
 
-    /** 视觉主题编码（限定 4 套预置主题） */
+    /** 视觉主题编码（主题由 teach_ppt_theme 管理，保存时校验存在且启用） */
     @NotBlank(message = "视觉主题不能为空")
-    @Pattern(regexp = "java-default|java-dark|java-uncover|java-minimal",
-            message = "视觉主题必须是预置的 4 套主题之一")
+    @Pattern(regexp = "^[a-z][a-z0-9-]{1,63}$", message = "视觉主题编码格式不合法")
     private String themeCode;
 
     /** 内容结构 MD 骨架 */
     @NotBlank(message = "模板结构不能为空")
     private String structureMd;
+
+    /** 页面卡片源数据（JSON：[{layout,title}]，页面编排编辑器写入；structure_md 仍为生成口径） */
+    private String structureJson;
 }
