@@ -1,10 +1,10 @@
 # Data ID: agent-qa-service-dev.yaml   Group: DEFAULT_GROUP   Type: YAML
+#
+# 分层约束：agent-qa 只做 Dify 编排与 SSE 流式边缘，不连 MySQL。
+# qa_record 已迁入 knowledge-service（javascene_knowledge）；
+# 本服务仅保留 Redis 会话缓存（qa:session:* / qa:round:*）与 Dify 配置。
 server:
   port: 8103
-
-app:
-  datasource:
-    db: javascene_agent_qa
 
 dify:
   qa-api-key: "app-YycWnZVme1RJDD9JMb401NDV"

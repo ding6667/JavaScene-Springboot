@@ -12,9 +12,10 @@
     <artifactId>business-service</artifactId>
     <packaging>pom</packaging>
     <name>business-service</name>
-    <description>业务服务聚合，下面 6 个模块继承公共依赖</description>
+    <description>业务服务聚合，下面 7 个模块继承公共依赖</description>
 
     <modules>
+        <module>data</module>
         <module>study</module>
         <module>teach</module>
         <module>exam</module>

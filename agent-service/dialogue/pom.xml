@@ -13,6 +13,11 @@
     <name>dialogue</name>
 
     <dependencies>
+        <!-- dialogue 持有 intent_draft 表，按需引 MyBatis；其他 agent 不引 -->
+        <dependency>
+            <groupId>com.amlve</groupId>
+            <artifactId>common-mybatis</artifactId>
+        </dependency>
         <dependency>
             <groupId>com.amlve</groupId>
             <artifactId>dialogue-api</artifactId>

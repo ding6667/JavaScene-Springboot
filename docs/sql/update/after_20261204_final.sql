@@ -1,6 +1,16 @@
+﻿-- ============================================================
+-- 2026-12 开发完成后的增量迁移脚本
+-- 目标：把已有 javascene_* 分库补到 init_sharded_databases.sql 的最终态
+-- 说明：
+--   1) 可重复执行；不存在的新表会创建，已存在的列/索引只补缺；
+--   2) exam_question 按题库无业务数据方案先 TRUNCATE，再删旧列/加 payload；
+--   3) qa_record 会先按 (session_id, round_no) 去重，再建唯一键；
+--   4) 本脚本不迁移旧 javascene 单体库数据，只处理分库最终表。
+-- ============================================================
+
 -- ============================================================
 -- 学情数据中台（data-service 独占）：javascene_data
--- 对应文档：26.12.2.1 / 开发任务书-01 §4
+-- 对应文档：26.12.1.2公共契约与学情数据中台——丁宇轩 §4
 -- 幂等：CREATE DATABASE/TABLE IF NOT EXISTS，可重复执行
 -- ============================================================
 
@@ -244,3 +254,244 @@ CREATE TABLE IF NOT EXISTS `analysis_report_point` (
   PRIMARY KEY (`id`),
   KEY `idx_report` (`report_id`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci COMMENT='报告内薄弱点明细';
+
+-- ============================================================
+-- 2026-12 增量迁移：把已有库补到 init 最终态
+-- 适用：已存在 javascene_* 分库的环境；本脚本可重复执行
+-- 注意：exam_question 按“题库无业务数据”方案先 TRUNCATE，再删旧列/加 payload
+-- ============================================================
+
+CREATE DATABASE IF NOT EXISTS `javascene_monitor`
+    DEFAULT CHARACTER SET utf8mb4 DEFAULT COLLATE utf8mb4_unicode_ci;
+USE `javascene_monitor`;
+
+CREATE TABLE IF NOT EXISTS `monitor_log` (
+  `id` bigint NOT NULL AUTO_INCREMENT,
+  `service_name` varchar(64) NOT NULL,
+  `operate_content` varchar(2000) DEFAULT NULL,
+  `request_id` varchar(32) DEFAULT NULL,
+  `error_info` varchar(2000) DEFAULT NULL,
+  `level` varchar(16) NOT NULL DEFAULT 'INFO',
+  `cost_ms` bigint DEFAULT NULL,
+  `agent_call` tinyint(1) NOT NULL DEFAULT '0',
+  `create_user` bigint DEFAULT NULL,
+  `update_user` bigint DEFAULT NULL,
+  `create_time` datetime NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  `update_time` datetime NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+  `deleted` int NOT NULL DEFAULT '0',
+  PRIMARY KEY (`id`),
+  KEY `idx_service_time` (`service_name`,`create_time`),
+  KEY `idx_level_time` (`level`,`create_time`),
+  KEY `idx_request` (`request_id`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci COMMENT='操作/异常/智能体调用日志';
+
+USE `javascene_knowledge`;
+
+CREATE TABLE IF NOT EXISTS `knowledge_verify_log` (
+  `id` bigint NOT NULL AUTO_INCREMENT,
+  `request_id` varchar(64) DEFAULT NULL,
+  `caller` varchar(32) DEFAULT NULL,
+  `chapter_id` bigint DEFAULT NULL,
+  `biz_id` varchar(64) DEFAULT NULL,
+  `verify_mode` varchar(8) DEFAULT NULL,
+  `verify_status` varchar(32) DEFAULT NULL,
+  `reason_code` varchar(32) DEFAULT NULL,
+  `hit_rate` decimal(5,2) DEFAULT NULL,
+  `point_coverage` decimal(5,2) DEFAULT NULL,
+  `score` decimal(5,2) DEFAULT NULL,
+  `threshold` decimal(5,2) DEFAULT NULL,
+  `matched_point_ids` json DEFAULT NULL,
+  `out_of_scope_point_ids` json DEFAULT NULL,
+  `data_version` varchar(32) DEFAULT NULL,
+  `cost_ms` int DEFAULT NULL,
+  `create_time` datetime NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  PRIMARY KEY (`id`),
+  KEY `idx_chapter_time` (`chapter_id`,`create_time`),
+  KEY `idx_status` (`verify_status`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci COMMENT='教材校验审计日志';
+
+-- ------------------------------------------------------------
+-- 幂等辅助过程
+-- ------------------------------------------------------------
+DROP PROCEDURE IF EXISTS `add_col_if_missing`;
+DELIMITER $$
+CREATE PROCEDURE `add_col_if_missing`(
+    IN p_schema VARCHAR(64), IN p_table VARCHAR(64),
+    IN p_col VARCHAR(64), IN p_def VARCHAR(500)
+)
+BEGIN
+    IF EXISTS (SELECT 1 FROM information_schema.tables WHERE table_schema=p_schema AND table_name=p_table)
+       AND NOT EXISTS (SELECT 1 FROM information_schema.columns
+                       WHERE table_schema=p_schema AND table_name=p_table AND column_name=p_col) THEN
+        SET @ddl = CONCAT('ALTER TABLE `', p_schema, '`.`', p_table, '` ADD COLUMN `', p_col, '` ', p_def);
+        PREPARE stmt FROM @ddl; EXECUTE stmt; DEALLOCATE PREPARE stmt;
+    END IF;
+END$$
+DELIMITER ;
+
+DROP PROCEDURE IF EXISTS `drop_col_if_exists`;
+DELIMITER $$
+CREATE PROCEDURE `drop_col_if_exists`(IN p_schema VARCHAR(64), IN p_table VARCHAR(64), IN p_col VARCHAR(64))
+BEGIN
+    IF EXISTS (SELECT 1 FROM information_schema.columns
+               WHERE table_schema=p_schema AND table_name=p_table AND column_name=p_col) THEN
+        SET @ddl = CONCAT('ALTER TABLE `', p_schema, '`.`', p_table, '` DROP COLUMN `', p_col, '`');
+        PREPARE stmt FROM @ddl; EXECUTE stmt; DEALLOCATE PREPARE stmt;
+    END IF;
+END$$
+DELIMITER ;
+
+DROP PROCEDURE IF EXISTS `add_index_if_missing`;
+DELIMITER $$
+CREATE PROCEDURE `add_index_if_missing`(
+    IN p_schema VARCHAR(64), IN p_table VARCHAR(64),
+    IN p_index VARCHAR(64), IN p_def VARCHAR(500)
+)
+BEGIN
+    IF EXISTS (SELECT 1 FROM information_schema.tables WHERE table_schema=p_schema AND table_name=p_table)
+       AND NOT EXISTS (SELECT 1 FROM information_schema.statistics
+                       WHERE table_schema=p_schema AND table_name=p_table AND index_name=p_index) THEN
+        SET @ddl = CONCAT('ALTER TABLE `', p_schema, '`.`', p_table, '` ADD ', p_def);
+        PREPARE stmt FROM @ddl; EXECUTE stmt; DEALLOCATE PREPARE stmt;
+    END IF;
+END$$
+DELIMITER ;
+
+DROP PROCEDURE IF EXISTS `drop_index_if_exists`;
+DELIMITER $$
+CREATE PROCEDURE `drop_index_if_exists`(IN p_schema VARCHAR(64), IN p_table VARCHAR(64), IN p_index VARCHAR(64))
+BEGIN
+    IF EXISTS (SELECT 1 FROM information_schema.statistics
+               WHERE table_schema=p_schema AND table_name=p_table AND index_name=p_index) THEN
+        SET @ddl = CONCAT('ALTER TABLE `', p_schema, '`.`', p_table, '` DROP INDEX `', p_index, '`');
+        PREPARE stmt FROM @ddl; EXECUTE stmt; DEALLOCATE PREPARE stmt;
+    END IF;
+END$$
+DELIMITER ;
+
+DROP PROCEDURE IF EXISTS `truncate_if_exists`;
+DELIMITER $$
+CREATE PROCEDURE `truncate_if_exists`(IN p_schema VARCHAR(64), IN p_table VARCHAR(64))
+BEGIN
+    IF EXISTS (SELECT 1 FROM information_schema.tables WHERE table_schema=p_schema AND table_name=p_table) THEN
+        SET @ddl = CONCAT('TRUNCATE TABLE `', p_schema, '`.`', p_table, '`');
+        PREPARE stmt FROM @ddl; EXECUTE stmt; DEALLOCATE PREPARE stmt;
+    END IF;
+END$$
+DELIMITER ;
+
+DROP PROCEDURE IF EXISTS `add_audit_columns`;
+DELIMITER $$
+CREATE PROCEDURE `add_audit_columns`(IN p_schema VARCHAR(64), IN p_table VARCHAR(64))
+BEGIN
+    CALL `add_col_if_missing`(p_schema, p_table, 'create_user', 'bigint DEFAULT NULL COMMENT ''创建人ID''');
+    CALL `add_col_if_missing`(p_schema, p_table, 'update_user', 'bigint DEFAULT NULL COMMENT ''更新人ID''');
+END$$
+DELIMITER ;
+
+-- ------------------------------------------------------------
+-- 1. 审计列
+-- ------------------------------------------------------------
+CALL `add_audit_columns`('javascene_system','sys_user');
+CALL `add_audit_columns`('javascene_system','sys_student_info');
+CALL `add_audit_columns`('javascene_system','sys_teacher_info');
+CALL `add_audit_columns`('javascene_system','sys_admin_info');
+CALL `add_audit_columns`('javascene_system','sys_class');
+
+CALL `add_audit_columns`('javascene_study','study_practice_record');
+CALL `add_audit_columns`('javascene_study','study_code_run_record');
+CALL `add_audit_columns`('javascene_study','study_behavior');
+CALL `add_audit_columns`('javascene_study','study_learning_progress');
+
+CALL `add_audit_columns`('javascene_exam','exam_question');
+CALL `add_audit_columns`('javascene_exam','exam_question_snapshot');
+CALL `add_audit_columns`('javascene_exam','exam_question_difficulty_config');
+CALL `add_audit_columns`('javascene_exam','exam_grading_task');
+CALL `add_audit_columns`('javascene_exam','exam_homework_submit');
+CALL `add_audit_columns`('javascene_exam','exam_wrong_question');
+
+CALL `add_audit_columns`('javascene_teach','teach_prepare_record');
+CALL `add_audit_columns`('javascene_teach','teach_homework');
+CALL `add_audit_columns`('javascene_teach','teach_homework_question');
+CALL `add_audit_columns`('javascene_teach','teach_ppt');
+CALL `add_audit_columns`('javascene_teach','teach_ppt_template');
+CALL `add_audit_columns`('javascene_teach','teach_ppt_theme');
+
+CALL `add_audit_columns`('javascene_knowledge','knowledge_chapter');
+CALL `add_audit_columns`('javascene_knowledge','knowledge_point');
+CALL `add_audit_columns`('javascene_knowledge','knowledge_content');
+CALL `add_audit_columns`('javascene_knowledge','knowledge_concept');
+CALL `add_audit_columns`('javascene_knowledge','knowledge_code_snippet');
+CALL `add_audit_columns`('javascene_knowledge','knowledge_exercise');
+CALL `add_audit_columns`('javascene_knowledge','knowledge_difficult_point');
+CALL `add_audit_columns`('javascene_knowledge','knowledge_keyword');
+CALL `add_audit_columns`('javascene_knowledge','knowledge_upload_record');
+CALL `add_audit_columns`('javascene_knowledge','knowledge_weight_config');
+
+CALL `add_audit_columns`('javascene_data','analysis_answer_fact');
+CALL `add_audit_columns`('javascene_data','analysis_code_fact');
+CALL `add_audit_columns`('javascene_data','analysis_behavior_fact');
+CALL `add_audit_columns`('javascene_data','analysis_student_point_stat');
+CALL `add_audit_columns`('javascene_data','analysis_student_chapter_stat');
+CALL `add_audit_columns`('javascene_data','analysis_class_point_stat');
+CALL `add_audit_columns`('javascene_data','analysis_point_dict');
+CALL `add_audit_columns`('javascene_data','analysis_sync_cursor');
+CALL `add_audit_columns`('javascene_data','analysis_task');
+CALL `add_audit_columns`('javascene_data','analysis_report');
+CALL `add_audit_columns`('javascene_data','analysis_report_point');
+
+-- ------------------------------------------------------------
+-- 2. exam：题库 payload 一步到位
+-- ------------------------------------------------------------
+CALL `truncate_if_exists`('javascene_exam','exam_question');
+CALL `drop_col_if_exists`('javascene_exam','exam_question','options');
+CALL `drop_col_if_exists`('javascene_exam','exam_question','requirements');
+CALL `drop_col_if_exists`('javascene_exam','exam_question','code_framework');
+CALL `drop_col_if_exists`('javascene_exam','exam_question','render_config');
+CALL `drop_col_if_exists`('javascene_exam','exam_question','test_cases');
+CALL `add_col_if_missing`('javascene_exam','exam_question','payload',
+  'json NOT NULL COMMENT ''题型独有持久化状态，带 v 版本号'' AFTER `knowledge_points`');
+
+CALL `add_col_if_missing`('javascene_exam','exam_question_snapshot','schema_version',
+  'int NOT NULL DEFAULT 1 COMMENT ''快照信封版本'' AFTER `fingerprint`');
+
+CALL `add_col_if_missing`('javascene_exam','exam_grading_task','retry_count',
+  'int NOT NULL DEFAULT 0 COMMENT ''已重试次数''');
+CALL `add_col_if_missing`('javascene_exam','exam_grading_task','override_score',
+  'int DEFAULT NULL COMMENT ''覆写后总分''');
+CALL `add_col_if_missing`('javascene_exam','exam_grading_task','override_by',
+  'bigint DEFAULT NULL COMMENT ''覆写教师ID''');
+CALL `add_col_if_missing`('javascene_exam','exam_grading_task','override_time',
+  'datetime DEFAULT NULL COMMENT ''覆写时间''');
+CALL `add_index_if_missing`('javascene_exam','exam_grading_task','idx_update_id',
+  'KEY `idx_update_id` (`update_time`,`id`)');
+
+-- ------------------------------------------------------------
+-- 3. teach：快照与备课版本
+-- ------------------------------------------------------------
+CALL `add_col_if_missing`('javascene_teach','teach_homework_question','schema_version',
+  'int NOT NULL DEFAULT 1 COMMENT ''快照信封版本'' AFTER `question_id`');
+CALL `add_col_if_missing`('javascene_teach','teach_homework_question','payload',
+  'json DEFAULT NULL COMMENT ''题型独有快照'' AFTER `type`');
+CALL `add_col_if_missing`('javascene_teach','teach_prepare_record','version',
+  'int NOT NULL DEFAULT 1 COMMENT ''同教师同章节备课版本号'' AFTER `teacher_id`');
+
+-- ------------------------------------------------------------
+-- 4. qa_record：唯一轮次
+-- ------------------------------------------------------------
+USE `javascene_knowledge`;
+DELETE q1 FROM `qa_record` q1 JOIN `qa_record` q2
+  ON q1.session_id=q2.session_id AND q1.round_no=q2.round_no AND q1.id<q2.id;
+CALL `drop_index_if_exists`('javascene_knowledge','qa_record','idx_session_round');
+CALL `add_index_if_missing`('javascene_knowledge','qa_record','uk_session_round',
+  'UNIQUE KEY `uk_session_round` (`session_id`,`round_no`)');
+
+-- ------------------------------------------------------------
+-- 5. 清理过程
+-- ------------------------------------------------------------
+DROP PROCEDURE IF EXISTS `add_audit_columns`;
+DROP PROCEDURE IF EXISTS `add_col_if_missing`;
+DROP PROCEDURE IF EXISTS `drop_col_if_exists`;
+DROP PROCEDURE IF EXISTS `add_index_if_missing`;
+DROP PROCEDURE IF EXISTS `drop_index_if_exists`;
+DROP PROCEDURE IF EXISTS `truncate_if_exists`;

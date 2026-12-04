@@ -233,6 +233,11 @@
 
             <dependency>
                 <groupId>com.amlve</groupId>
+                <artifactId>agent-analysis-api</artifactId>
+                <version>${project.version}</version>
+            </dependency>
+            <dependency>
+                <groupId>com.amlve</groupId>
                 <artifactId>agent-code-api</artifactId>
                 <version>${project.version}</version>
             </dependency>
@@ -289,6 +294,11 @@
             <dependency>
                 <groupId>com.amlve</groupId>
                 <artifactId>system-api</artifactId>
+                <version>${project.version}</version>
+            </dependency>
+            <dependency>
+                <groupId>com.amlve</groupId>
+                <artifactId>data-api</artifactId>
                 <version>${project.version}</version>
             </dependency>
 
@@ -356,6 +366,11 @@
             <dependency>
                 <groupId>com.amlve</groupId>
                 <artifactId>system</artifactId>
+                <version>${project.version}</version>
+            </dependency>
+            <dependency>
+                <groupId>com.amlve</groupId>
+                <artifactId>data</artifactId>
                 <version>${project.version}</version>
             </dependency>
         </dependencies>

@@ -1,0 +1,31 @@
+spring:
+  profiles:
+    active: dev
+  application:
+    name: data-service
+  config:
+    # 通配符导入：共享 → 环境 → 数据源 → 服务 → 服务环境，后者覆盖前者；
+    # optional + refreshEnabled：Nacos 未起也能启动本地兜底，Nacos 改配置热更新
+    import:
+      - optional:nacos:common.yaml?group=DEFAULT_GROUP&refreshEnabled=true
+      - optional:nacos:common-${spring.profiles.active}.yaml?group=DEFAULT_GROUP&refreshEnabled=true
+      - optional:nacos:datasource-${spring.profiles.active}.yaml?group=DEFAULT_GROUP&refreshEnabled=true
+      - optional:nacos:${spring.application.name}.yaml?group=DEFAULT_GROUP&refreshEnabled=true
+      - optional:nacos:${spring.application.name}-${spring.profiles.active}.yaml?group=DEFAULT_GROUP&refreshEnabled=true
+  cloud:
+    nacos:
+      server-addr: ${NACOS_ADDR:localhost:8848}
+      namespace: ${NACOS_NAMESPACE:}
+      config:
+        file-extension: yaml
+      discovery:
+        namespace: ${NACOS_NAMESPACE:}
+
+analysis:
+  sync:
+    cron: "0 */5 * * * ?"
+    batch-size: 500
+  weak-threshold: 0.6
+  report:
+    dedupe-window-minutes: 10
+    max-retry: 1

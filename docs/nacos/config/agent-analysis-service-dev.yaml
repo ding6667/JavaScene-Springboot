@@ -1,7 +1,11 @@
 # Data ID: agent-analysis-service-dev.yaml   Group: DEFAULT_GROUP   Type: YAML
+#
+# 分层约束：agent-analysis 是纯 Dify 编排层，不连 MySQL。
+# 不要把本服务加入 spring.datasource / app.datasource.db 的配置范围；
+# application.yml 不得导入 datasource-dev.yaml，pom 不得引 common-mybatis / mysql-connector-j。
 server:
   port: 8106
 
-app:
-  datasource:
-    db: javascene
+dify:
+  base-url: "http://localhost:5001/v1"
+  analysis-api-key: "app-请替换为学情分析工作流Key"

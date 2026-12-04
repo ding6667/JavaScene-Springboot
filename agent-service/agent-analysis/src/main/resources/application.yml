@@ -4,12 +4,11 @@ spring:
   application:
     name: agent-analysis-service
   config:
-    # 通配符导入：共享 → 环境 → 数据源 → 服务 → 服务环境，后者覆盖前者；
-    # optional + refreshEnabled：Nacos 未起也能启动本地兜底，Nacos 改配置热更新
+    # 通配符导入：共享 → 环境 → 服务 → 服务环境，后者覆盖前者；
+    # agent-analysis 是纯 Dify 编排层，不导入 datasource-*.yaml，也不连 MySQL
     import:
       - optional:nacos:common.yaml?group=DEFAULT_GROUP&refreshEnabled=true
       - optional:nacos:common-${spring.profiles.active}.yaml?group=DEFAULT_GROUP&refreshEnabled=true
-      - optional:nacos:datasource-${spring.profiles.active}.yaml?group=DEFAULT_GROUP&refreshEnabled=true
       - optional:nacos:${spring.application.name}.yaml?group=DEFAULT_GROUP&refreshEnabled=true
       - optional:nacos:${spring.application.name}-${spring.profiles.active}.yaml?group=DEFAULT_GROUP&refreshEnabled=true
   cloud:
@@ -20,6 +19,10 @@ spring:
         file-extension: yaml
       discovery:
         namespace: ${NACOS_NAMESPACE:}
+
+dify:
+  read-timeout: 120
+  connect-timeout: 10
 
 # 免鉴权路径（Ant 风格，逗号分隔）；common-security 的默认值是 /api/user/auth/**
 com:
