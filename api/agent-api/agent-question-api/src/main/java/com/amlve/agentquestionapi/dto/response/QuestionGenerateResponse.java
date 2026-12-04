@@ -16,6 +16,10 @@ public class QuestionGenerateResponse {
     private String status;
     private String errorMsg;
 
+    /** 出题契约版本，当前 1 */
+    @Builder.Default
+    private Integer schemaVersion = 1;
+
     @Data
     @Builder
     public static class QuestionItem {
@@ -46,6 +50,13 @@ public class QuestionGenerateResponse {
         private List<String> commonMistakes;    // 常见错误
         private String solutionOutline;    // 解题思路概述
         private BigDecimal weight;         // 组卷权重
+
+        /** 题型信封版本，当前 1 */
+        @Builder.Default
+        private Integer schemaVersion = 1;
+
+        /** 题型独有数据（v1 schema） */
+        private JsonNode payload;
     }
 
     @Data

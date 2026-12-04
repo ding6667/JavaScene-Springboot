@@ -15,6 +15,7 @@
     <description>业务域 API 聚合</description>
 
     <modules>
+        <module>data-api</module>
         <module>study-api</module>
         <module>teach-api</module>
         <module>exam-api</module>

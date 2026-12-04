@@ -74,6 +74,12 @@ public class HomeworkQuestionSnapshotDTO implements Serializable {
     /** 难度名称（发布时固化，题库改难度不影响） */
     private String difficultyName;
 
+    /** 题型信封版本，当前 1 */
+    private Integer schemaVersion;
+
+    /** 题型独有快照（v1 schema；存量 6 题型可为 null） */
+    private JsonNode payload;
+
     @Data
     public static class TestCaseItem implements Serializable {
         private static final long serialVersionUID = 1L;

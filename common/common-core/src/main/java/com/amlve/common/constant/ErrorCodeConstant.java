@@ -3,6 +3,14 @@ package com.amlve.common.constant;
 public class ErrorCodeConstant {
 
     public static final int UNAUTHORIZED = 401;
+    /** HTTP 400：参数校验失败 */
+    public static final int BAD_REQUEST = 400;
+    /** HTTP 404：接口/资源不存在 */
+    public static final int NOT_FOUND_HTTP = 404;
+    /** HTTP 429：请求限流 */
+    public static final int TOO_MANY_REQUESTS = 429;
+    /** HTTP 503：服务繁忙/熔断降级 */
+    public static final int SERVICE_UNAVAILABLE = 503;
     // ===== 通用错误码（1000-1999） =====
 
     /**

@@ -25,4 +25,13 @@ public class QuestionBaseDTO {
     private String difficultyName;
     private Integer score;
     private Integer judgeMode;
+
+    /** 知识点ID列表，供 data-service 学情统计 */
+    private List<Long> knowledgePointIds;
+
+    /** 题型信封版本，当前 1 */
+    private Integer schemaVersion;
+
+    /** 题型独有数据（v1 schema） */
+    private JsonNode payload;
 }

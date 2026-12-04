@@ -2,6 +2,7 @@ package com.amlve.knowledgeapi.dto.request;
 
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
+import jakarta.validation.constraints.Size;
 import lombok.Data;
 
 /**
@@ -24,4 +25,16 @@ public class KnowledgeVerifyRequest {
      */
     @NotBlank(message = "待校验内容不能为空")
     private String aiAnswer;
+
+    /** 调用方：AGENT_CODE/AGENT_PREPARE/AGENT_QUESTION/AGENT_SCORE/AGENT_QA/TEACHER_UI */
+    @Size(max = 32, message = "caller不能超过32个字符")
+    private String caller;
+
+    /** HIGH/MEDIUM/LOW；为空时 knowledge 走 LEGACY 兼容口径 */
+    @Size(max = 16, message = "riskLevel不能超过16个字符")
+    private String riskLevel;
+
+    /** 链路 ID；为空时取 MDC requestId */
+    @Size(max = 64, message = "traceId不能超过64个字符")
+    private String traceId;
 }
