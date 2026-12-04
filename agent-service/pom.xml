@@ -40,10 +40,6 @@
         </dependency>
         <dependency>
             <groupId>com.amlve</groupId>
-            <artifactId>common-mybatis</artifactId>
-        </dependency>
-        <dependency>
-            <groupId>com.amlve</groupId>
             <artifactId>common-dify</artifactId>
         </dependency>
         <dependency>

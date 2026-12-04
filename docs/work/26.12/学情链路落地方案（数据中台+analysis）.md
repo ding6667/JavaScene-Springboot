@@ -1,7 +1,9 @@
-# 26.12.x 学情链路落地方案（轻量数据中台 + agent-analysis）
+# 26.12.x 学情链路落地方案（data-service 数据中台 + agent-analysis 纯编排）
 
 > 定位：修复 12 月任务书 01/02/03 中学情链路"只有外部实体、无输入输出规格、无落库"的问题。
 > 参考依据：《微服务架构整体设计方案 (3)》§2.4.5 / §2.5 / §7.2.5 / §7.3.5 —— 明确要求"数据统一中台、行为与考评数据统一汇聚后由学情智能体聚合计算"。
+> **口径澄清**：原文的"聚合计算"落地为 data-service 的确定性 SQL；智能体只做解读与建议。若原文表述与五层分层冲突，以 26.11.1.1 的分层硬约束为准（agent 不持库）。
+> **分层整改（2026-12-03）**：中台从 `agent-analysis` 下沉到业务层 `data-service`，由 `data-service` 独占 `javascene_data`、负责拉取/加工/落库；`agent-analysis` 只保留 Dify 编排（StatsPayload 入、ReportDraft 出），不建库、不落库、不跑同步。五层硬约束见 26.11.1.1 §1/§3。
 > 参考书未给出的部分（中台表结构、指标口径、同步方式）由本文补齐；本文审核通过后作为 01/02/03 三份任务书的修订基线。
 
 ---
@@ -10,44 +12,63 @@
 
 | 问题 | 结论 |
 |---|---|
-| 学情数据从哪来？ | **建轻量数据中台**：`agent-analysis` 服务内新增 `javascene_analysis` 库，统一汇聚 study 刷题/行为/判题 + exam 作业批改/错题数据。不直接查他库表，全部经 *-api 拉取。 |
+| 学情数据从哪来？ | **建轻量数据中台**：`data-service`（业务层，端口 8209）内新增 `javascene_data` 库，统一汇聚 study 刷题/行为/判题 + exam 作业批改/错题数据。不直接查他库表，全部经 *-api 拉取。 |
+| 中台由谁持有？ | **data-service 独占**：11 张表、同步游标、汇总重算、任务与报告落库全归它；`agent-analysis` 不配置数据源、无实体、无 Mapper、不落库。 |
 | 是数据中台还是直接查表？ | 中台。但不引入 ClickHouse/Hive 等大数据组件（本项目数据量为课程级），用 MySQL「明细层 + 汇总层 + 报告层」三层实现，接口与口径不变，将来量级上来了只换明细层引擎。 |
-| 智能体输入从哪来？ | **指标全部由 SQL 确定性计算**，组装成固定 JSON（本文 §六）再喂给 Dify 学情工作流；LLM 只产出"解释、诊断、干预建议"，**不参与算数，不改指标**。 |
-| 智能体输出放哪？ | 落 `analysis_report` + `analysis_report_point` 两张表（含 Markdown 报告、薄弱点诊断、推荐资源），版本化保存，接口可查。 |
-| 与 01/02/03 文档的冲突怎么处理？ | 02 的 `/api/study/learning/personal`、03 的 `/api/teach/learning/class` **删除**（开发阶段无历史包袱），前端直接调 analysis 新接口；01 中"analysis 本轮不建表"作废，按本文建 11 张表。 |
+| 智能体输入从哪来？ | **指标全部由 data-service 的 SQL 确定性计算**，组装成固定 JSON（本文 §六）再喂给 Dify 学情工作流；LLM 只产出"解释、诊断、干预建议"，**不参与算数，不改指标**。 |
+| 智能体输出放哪？ | `agent-analysis` 只返回 ReportDraft JSON；由 **data-service** 校验并落 `analysis_report` + `analysis_report_point`（含 Markdown 报告、薄弱点诊断、推荐资源），版本化保存，接口可查。 |
+| 与 01/02/03 文档的冲突怎么处理？ | 02 的 `/api/study/learning/personal`、03 的 `/api/teach/learning/class` **删除**（开发阶段无历史包袱），前端直接调 `/api/analysis/**`（由 data-service 提供）；01 中"analysis 本轮不建表"改为"data-service 建 11 张表，analysis 零表"。 |
 | 为什么不用 MQ？ | 当前环境 MQ 未纳入本轮；中台采用**定时增量拉取**（游标 + 幂等 upsert），不侵入 study/exam 写事务、可重放可回溯。学情是分钟级场景，不需要秒级。MQ 就绪后把"拉取"平滑替换为"事件上报"，两侧接口不变。 |
+
+### 1.1 五层归属（先看这里）
+
+| 层 | 服务 | 学情链路职责 | 数据边界 |
+|---|---|---|---|
+| api | `data-api` / `agent-analysis-api` | data-api：聚合/报告/任务契约；agent-analysis-api：StatsPayload → ReportDraft 契约 | 只放 DTO 与 FeignClient |
+| business-service | **data-service（新增）** | 同步调度、明细/汇总加工、任务编排、报告落库、对外学情接口 | 独占 `javascene_data` |
+| business-service | study / exam / knowledge / system | 提供 DWD 拉取、题目补全、知识点、班级清单 | 各自独占本库 |
+| agent-service | **agent-analysis** | 只调 Dify 学情工作流，校验输出形状 | **无 MySQL、无 Mapper、无落库** |
+| gateway-service | gateway | `/api/analysis/**`、`/api/data/**` 路由到 data-service | 不配数据源 |
 
 ---
 
 ## 二、数据流总览
 
 ```
-                     ┌──────────────────────────── javascene_analysis（数据中台，analysis 服务内）────────────────────────────┐
-                     │                                                                                                  │
- study 库            │   ①明细层（事实表，幂等）              ②汇总层（指标，查询走这里）          ③报告层（智能体输出）        │
- - study_practice_record ──拉取──► analysis_answer_fact ──聚合──► analysis_student_point_stat ──组装快照──► analysis_report        │
- - study_code_run_record ──拉取──► analysis_code_fact            analysis_student_chapter_stat    ▲          analysis_report_point  │
- - study_behavior        ──拉取──► analysis_behavior_fact        analysis_class_point_stat        │          analysis_task         │
-                                                                                                  │                              │
- exam 库                                                                                          │ 调用（结果回写）               │
- - exam_grading_task + submit ──拉取──►（并入 answer_fact）                                         │                              │
- - exam_wrong_question     ──拉取──►（并入 answer_fact，is_correct=0 侧）                           │                              │
-                                                                                                  │                              │
- knowledge 库                     knowledge_point / weight_config ──拉取──► analysis_point_dict   │                              │
- system 库                        sys_class / sys_student_info ──拉取──► （班级学生清单，运行时取） │                              │
-                                                                                                  │                              │
- 学情分析：教师/学生触发 ──► /api/analysis/** ──► analysis_task（受理秒回）──► 组装 StatsPayload ──► Dify「学情分析智能体」yml        │
-                                                                                                  └── 失败降级：本地模板报告（source=LOCAL）│
-                     └──────────────────────────────────────────────────────────────────────────────────────────────────┘
+┌──────────────────────────── javascene_data（数据中台，data-service 独占）────────────────────────────┐
+│                                                                                                  │
+│  ①明细层（事实表，幂等）              ②汇总层（指标，查询走这里）          ③报告层（data-service 落库） │
+│  analysis_answer_fact ──聚合──► analysis_student_point_stat ──组装快照──► analysis_report           │
+│  analysis_code_fact             analysis_student_chapter_stat             analysis_report_point      │
+│  analysis_behavior_fact         analysis_class_point_stat                 analysis_task               │
+│                                                                                                  │
+│  拉取来源（全部经 *-api，禁止直查他库）：                                                             │
+│  study  /internal/study/dwd/{practice|code-run|behavior}/pull                                      │
+│  exam   /internal/exam/dwd/{grading|wrong}/pull + ExamQuestionApi.getQuestionsByIds                 │
+│  knowledge /internal/knowledge/point/{listByChapter|listByIds}                                     │
+│  system UserApi.getStudentIdsByClass / getClassBrief                                               │
+└───────────────────────────────────┬──────────────────────────────────────────────────────────────┘
+                                    │ 组装 StatsPayload（SQL 确定性计算）
+                                    ▼
+                    agent-analysis（纯 Dify 编排，无库无落库）
+                                    │ POST /internal/agent/analysis/report/generate
+                                    ▼
+                         Dify「学情分析智能体」yml
+                                    │ ReportDraft JSON（4 必填字段）
+                                    ▼
+                    data-service 校验 → 落 analysis_report / analysis_report_point
+                                    └── 失败降级：本地模板报告（source=LOCAL）
+
+对外：教师/学生 → /api/analysis/**（data-service）→ 查询汇总层/报告层
 ```
 
 拉取节奏：默认每 5 分钟增量（Nacos 可配），`sinceTime = 水位 - 2 分钟` 重叠窗口防漏，`lastId` 翻页兜底；每晚 02:00 全量校准一次汇总层。
 
 ---
 
-## 三、数据中台建表（`javascene_analysis`，11 张）
+## 三、数据中台建表（`javascene_data`，11 张，data-service 独占）
 
-> 全部继承 BaseEntity（id/create_time/update_time/deleted），utf8mb4；DDL 落到 `docs/sql/alter_20261201_analysis.sql` 并同步 init 脚本。
+> 全部继承 BaseEntity（id/create_time/update_time/deleted），utf8mb4；DDL 落到 `docs/sql/alter_20261201_data.sql` 并同步 init 脚本。表前缀 `analysis_` 表示学情分析域，归属 data-service；`agent-analysis` 不持有任何表。
 
 ### 3.1 明细层（事实，唯一键幂等）
 
@@ -206,7 +227,7 @@ CREATE TABLE analysis_task (
 ) COMMENT='学情任务表';
 ```
 
-### 3.4 报告层（智能体输出落库）
+### 3.4 报告层（data-service 落库；agent-analysis 只返回 JSON，不写库）
 
 ```sql
 CREATE TABLE analysis_report (
@@ -266,7 +287,7 @@ CREATE TABLE analysis_report_point (
 | 活跃度 | 近 30 天去重活跃天数、累计时长 | behavior_fact + code_fact |
 | 错题清零 | 当前未掌握错题数（exam_wrong_question.mastered=0）+ 近期错题知识点分布 | exam 拉取（按需） |
 
-### 4.2 新增内部拉取接口（各源服务提供，analysis 消费）
+### 4.2 新增内部拉取接口（各源服务提供，data-service 消费）
 
 | 提供方 | 接口 | 返回要点 |
 |---|---|---|
@@ -280,7 +301,7 @@ CREATE TABLE analysis_report_point (
 | system | 复用 `UserApi.getStudentIdsByClass`；新增 `getClassBrief(classId)`（若无） | 班级学生清单、班级归属教师（权限校验用） |
 
 拉取请求统一：`{sinceTime, lastId, limit<=500}`；返回统一：`{records, nextWatermark, nextLastId, hasMore}`；**records 必须包含 deleted 标记**（源删除 → 中台事实软删并重算）。
-**幂等**：analysis 侧按唯一键 upsert；`sync_batch` 记录批次，失败批次整批回滚后游标不前进。
+**幂等**：data-service 侧按唯一键 upsert；`sync_batch` 记录批次，失败批次整批回滚后游标不前进。
 
 ### 4.3 汇总层重算策略
 
@@ -293,18 +314,18 @@ CREATE TABLE analysis_report_point (
 
 ---
 
-## 五、agent-analysis 服务接口清单
+## 五、data-service 与 agent-analysis 接口清单
 
-### 5.1 内部接口（Feign，供 teach/study/system 调用）
+### 5.1 data-service 内部接口（Feign，`data-api`，供 teach/study/system 调用）
 
 | 接口 | 方法 | 说明 |
 |---|---|---|
-| `/internal/analysis/stats/aggregate` | POST | **结构化指标**（不经 LLM）：个人/班级 overview、知识点列表、薄弱点、趋势 |
-| `/internal/analysis/report/generate` | POST | 受理报告生成（秒回 taskId；同一 target 10 分钟内防重） |
-| `/internal/analysis/report/{reportId}` | GET | 报告详情 |
-| `/internal/analysis/task/{taskId}` | GET | 任务状态（前端轮询用） |
+| `/internal/data/stats/aggregate` | POST | **结构化指标**（不经 LLM）：个人/班级 overview、知识点列表、薄弱点、趋势 |
+| `/internal/data/report/generate` | POST | 受理报告生成（秒回 taskId；同一 target 10 分钟内防重） |
+| `/internal/data/report/{reportId}` | GET | 报告详情 |
+| `/internal/data/task/{taskId}` | GET | 任务状态（前端轮询用） |
 
-### 5.2 对外接口（网关，`/api/analysis/**`）
+### 5.2 data-service 对外接口（网关，`/api/analysis/**`）
 
 | 接口 | 方法 | 权限 | 说明 |
 |---|---|---|---|
@@ -316,11 +337,23 @@ CREATE TABLE analysis_report_point (
 | `/api/analysis/classes/{classId}/points` | GET | TEACHER(本班)/ADMIN | 班级知识点排行（薄弱 Top N） |
 | `/api/analysis/classes/{classId}/students` | GET | TEACHER(本班)/ADMIN | 学生掌握率排行/薄弱名单（不外泄他人明细答案） |
 | `/api/analysis/classes/{classId}/reports` | POST/GET | TEACHER(本班)/ADMIN | 班级报告生成/列表 |
-| `/api/analysis/admin/rebuild` | POST | ADMIN | 全量重建汇总层（维护用） |
+| `/api/data/admin/rebuild` | POST | ADMIN | 全量重建汇总层（维护用，走 `/api/data/**`） |
 
 鉴权口径：internal 走 Feign 免鉴权通道；对外 `@PreAuthorize` 到方法级；教师班级归属由 `getClassBrief.teacherId == 当前用户` 校验；学生一律不接受前端传 userId。
 
-### 5.3 关键 DTO（规格，字段即实现契约）
+### 5.3 agent-analysis 内部接口（Feign，`agent-analysis-api`，**无库无落库**）
+
+| 接口 | 方法 | 入参 | 出参 |
+|---|---|---|---|
+| `/internal/agent/analysis/report/generate` | POST | `StatsPayload`（§六 6.1） | `ReportDraft`（§六 6.2，4 必填字段） |
+
+约束：
+
+- `agent-analysis` 只接收一个 `StatsPayload`，不做任务、不做缓存、不写任何表；
+- 只校验 Dify 输出的**形状**（4 字段必填、`weakPointInsights[].pointId ∈ 输入 points`）；
+- Dify 调用失败/超时/JSON 不合法 → 返回明确错误码，由 data-service 决定重试与本地降级。
+
+### 5.4 关键 DTO（规格，字段即实现契约）
 
 ```java
 // 聚合请求/响应（摘要）
@@ -337,12 +370,19 @@ class StudentRankVO { Long studentId; String studentName; Double masterRate; Int
 // 报告生成请求
 class ReportGenerateRequest { String scope; Long targetId; Long chapterId; String startDate; String endDate; }
 
-// 报告详情
+// 报告详情（data-service）
 class ReportDetailVO {
     Long reportId; String scope; Long targetId; Long chapterId; String window; String source; Integer version;
     Double masterRate; Double correctRate; List<PointStatVO> weakPoints; List<TrendPointVO> trend;
     String learningReport; String interventionSuggest; LocalDateTime generatedAt;
 }
+
+// agent-analysis-api：智能体只收发这两个结构，不落库
+class StatsPayload { String scope; String targetName; String chapterName; String window;
+                     StatsOverviewVO overview; List<PointStatVO> points; List<TrendPointVO> trend;
+                     List<StudentRankVO> weakStudents; List<WrongTopVO> wrongTop; }
+class ReportDraft { String learningReport; String interventionSuggest;
+                    List<WeakPointInsightVO> weakPointInsights; List<RecommendedResourceVO> recommendedResources; }
 ```
 
 ---
@@ -350,9 +390,9 @@ class ReportDetailVO {
 ## 六、学情智能体（Dify）输入/输出规格
 
 > 新建 `docs/dify_workflow/学情分析智能体.yml`（本轮交付 yml，由组长导入发布）。
-> 原则：**指标由中台算好传入，LLM 只写解释与建议**；输出严格 JSON，落 `analysis_report`。
+> 原则：**指标由 data-service 算好传入，LLM 只写解释与建议**；`agent-analysis` 调 Dify 并返回严格 JSON（ReportDraft），**不落库**；由 data-service 校验后写 `analysis_report`。
 
-### 6.1 工作流输入（analysis 组装的 StatsPayload）
+### 6.1 工作流输入（data-service 组装的 StatsPayload）
 
 ```json
 {
@@ -400,7 +440,7 @@ class ReportDetailVO {
 }
 ```
 
-校验规则：4 个字段必填；`weakPointInsights[].pointId` 必须 ∈ 输入 points；`recommendedResources.refId` 仅作展示引用，不校验存在性。校验失败 → 重试 1 次 → 仍失败 → 本地模板报告（`source=LOCAL`）。
+校验规则：4 个字段必填；`weakPointInsights[].pointId` 必须 ∈ 输入 points；`recommendedResources.refId` 仅作展示引用，不校验存在性。`agent-analysis` 只做形状校验，不合法即返回错误；由 **data-service** 重试 1 次 → 仍失败 → 本地模板报告（`source=LOCAL`）并落库。
 
 ### 6.3 本地模板兜底（无 Dify / LLM 失败时）
 
@@ -417,12 +457,12 @@ class ReportDetailVO {
 
 | 文档 | 原写法 | 修订为 |
 |---|---|---|
-| 01 §4 | "agent-analysis 本轮不建表，纯实时聚合"；`AnalysisAgentClient.learning` | 建 `javascene_analysis` 11 张表（本文 §三）；契约改为 `aggregate / generate / report / task` 四个内部接口（§5.1）；`learning` 旧契约删除；新增同步/汇总任务、Dify 学情工作流、报告落库 |
-| 01 §4.3/4.4 | 数据来源只写"经 study-api/exam-api 取" | 按本文 §四：明确到表、字段、拉取接口、口径公式、重算策略 |
-| 02 §3 | `/api/study/learning/personal` 返回学情 | **删除**该端点；前端个人学情改调 `/api/analysis/me/*`；study 只负责 §4.2 的三个拉取接口（P0 数据源契约） |
-| 02 §6.2 | study-api 统计接口 | 增加 `StudyDwdApi`（practice/code-run/behavior 三拉取），保留班级进度统计 |
-| 03 §2 | `/api/teach/learning/class` 调 analysis 出学情 | **删除**该端点；班级学情前端直接 `/api/analysis/classes/{id}/*`；teach 保留 `/api/teach/class/stats`（进度类，走 study-api） |
-| 三份文档验收 | "上游未联调时返回 null + 提示" | 改为：中台无数据时返回空结构 + `dataReady=false` 明确语义；有数据后所有指标来自 DWS，可对账 |
+| 01 §4 | "agent-analysis 本轮不建表，纯实时聚合"；`AnalysisAgentClient.learning` | **data-service 建 `javascene_data` 11 张表**（本文 §三）；analysis **零表**，只做 Dify 编排；契约拆为 `data-api`（aggregate/generate/report/task）+ `agent-analysis-api`（StatsPayload→ReportDraft）；`learning` 旧契约删除；新增同步/汇总任务、Dify 学情工作流、报告由 data-service 落库 |
+| 01 §4.3/4.4 | 数据来源只写"经 study-api/exam-api 取" | 按本文 §四：明确到表、字段、拉取接口、口径公式、重算策略；消费方是 **data-service** |
+| 02 §3 | `/api/study/learning/personal` 返回学情 | **删除**该端点；前端个人学情改调 `/api/analysis/me/*`（data-service）；study 只负责 §4.2 的三个拉取接口（P0 数据源契约） |
+| 02 §6.2 | study-api 统计接口 | 增加 `StudyDwdApi`（practice/code-run/behavior 三拉取），保留班级进度统计；调用方标注 **data-service** |
+| 03 §2 | `/api/teach/learning/class` 调 analysis 出学情 | **删除**该端点；班级学情前端直接 `/api/analysis/classes/{id}/*`（data-service）；teach 保留 `/api/teach/class/stats`（进度类，走 study-api） |
+| 三份文档验收 | "上游未联调时返回 null + 提示" | 改为：中台无数据时返回空结构 + `dataReady=false` 明确语义；有数据后所有指标来自 data-service 的汇总层，可对账 |
 
 ---
 
@@ -430,28 +470,31 @@ class ReportDetailVO {
 
 | 负责人 | 任务 | 依赖 |
 |---|---|---|
-| 丁宇轩（analysis 负责人） | analysis 库 DDL + 11 表；同步调度（游标/幂等/批处理）；DWS 重算；聚合接口；报告生成与落库；Dify 学情工作流 yml；本地降级；权限 | 依赖下方拉取契约 |
+| 丁宇轩（data-service 负责人） | data-service：`javascene_data` DDL + 11 表；同步调度（游标/幂等/批处理）；DWS 重算；聚合接口；任务编排；报告落库；本地模板降级；权限 | 依赖下方拉取契约 |
+| 丁宇轩（agent-analysis 负责人） | agent-analysis：只做 Dify 学情工作流编排、输入组装校验、ReportDraft 形状校验；不建表、不落库 | 依赖 data-service 契约 |
 | 蔡剑飞（study） | StudyDwdApi 三接口（practice/code-run/behavior）；`update_time` 在写入路径保证刷新（判题/重做会更新） | 第 1 天先出契约 |
 | 潘魏诚（exam） | ExamDwdApi 两接口（grading 已完成任务增量 / wrong 增量，带 questionId）；批改完成与覆写后更新 `update_time`；复用 getQuestionsByIds 补知识点 | 第 1 天先出契约 |
 | 唐罗晨阳（knowledge） | 知识点按章节/按 ID 批量查询（含 weight_config 权重）内部接口 | 低复杂度，1 天 |
-| 蒋佳科（teach / 前端协同） | teach 删除旧学情端点；班级学情页改接 `/api/analysis/classes/*`；Dify 工作流联调支援 | 依赖 analysis 接口 |
+| 蒋佳科（teach / 前端协同） | teach 删除旧学情端点；班级学情页改接 `/api/analysis/classes/*`（data-service）；Dify 工作流联调支援 | 依赖 data-service 接口 |
 | 前端 | 学生「个人学情」页、教师「班级学情」页改数据源与空态（dataReady=false 文案） | 依赖接口 |
 
-人日估算：analysis 4（DDL/同步 1.5 + 汇总/接口 1 + 报告与降级 1 + Dify yml 0.5）；study 1；exam 1；knowledge 0.5；teach+前端 1.5。合计约 **8 人日**。
+人日估算：data-service 5（DDL/同步 2 + 汇总/接口 1.5 + 报告与降级 1 + 权限 0.5）；agent-analysis 1（Dify yml + 编排 + 出参校验）；study 1；exam 1；knowledge 0.5；teach+前端 1.5。合计约 **10.5 人日**。
 
 ---
 
 ## 九、验收标准（可测）
 
-- [ ] `javascene_analysis` 11 张表落库，init 脚本同步；重复执行幂等
+- [ ] `javascene_data` 11 张表落库，由 data-service 独占，init 脚本同步；重复执行幂等
+- [ ] `agent-analysis` 无数据源、无 Mapper、无实体、无 `@TableName`，全仓 grep 无 `javascene_data` 引用
 - [ ] 同一源记录重复拉取只入一行（uk_source）；中途失败游标不前进
 - [ ] 造一个学生 10 条刷题 + 1 次作业批改，拉取后 `analysis_student_point_stat` 与手工 SQL 对账一致（掌握率=score_sum/full_score_sum）
 - [ ] 班级汇总与逐人再平均结果一致（误差 ≤ 0.0001）
-- [ ] 报告生成：受理秒回 taskId；Dify 正常时 `source=AGENT`，报告含 4 个必填字段；Dify 停掉时 `source=LOCAL` 且不报 500
+- [ ] 报告生成：受理秒回 taskId；Dify 正常时 data-service 落 `source=AGENT`，报告含 4 个必填字段；Dify 停掉时 data-service 落 `source=LOCAL` 且不报 500
+- [ ] 报告版本递增由 data-service 写库保证；agent-analysis 同一请求重复调用不产生任何数据变更
 - [ ] 同一学生重复生成受 10 分钟限流；报告 version 递增
 - [ ] 学生只能看自己；教师只能看自己带的班；ADMIN 全量；跨班访问返回 403
 - [ ] 前端个人/班级学情页无数据时显示空态（dataReady=false），不显示 0 误导
-- [ ] 02/03 旧学情端点已删除，调用方全部改接 analysis（全仓 grep 无残留）
+- [ ] 02/03 旧学情端点已删除，调用方全部改接 data-service 的 `/api/analysis/**`（全仓 grep 无残留）
 
 ---
 
@@ -459,6 +502,7 @@ class ReportDetailVO {
 
 | 不做（本轮） | 后续 |
 |---|---|
+| agent-analysis 建库/建表/落库/跑同步 | 永久不做：智能体层只做 Dify 编排；数据能力一律归 data-service |
 | 实时流式统计（秒级） | MQ 就绪后：拉取切换为事件上报，明细表结构不变 |
 | ClickHouse/Hive 等大数据引擎 | 明细量超过 MySQL 承载（百万级/学期）再迁移，接口不变 |
 | 学情大屏/导出 PDF | 报告已存 Markdown，后续加导出 |

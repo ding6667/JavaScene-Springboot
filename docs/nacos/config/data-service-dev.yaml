@@ -1,0 +1,20 @@
+# Data ID: data-service-dev.yaml   Group: DEFAULT_GROUP   Type: YAML
+#
+# 学情数据中台：唯一持有 javascene_data 的服务。
+# 数据来源全部经 study-api / exam-api / knowledge-api / system-api；
+# 报告生成经 agent-analysis-api 调 Dify 编排，本服务不直接调用 Dify。
+server:
+  port: 8209
+
+app:
+  datasource:
+    db: javascene_data
+
+analysis:
+  sync:
+    cron: "0 */5 * * * ?"
+    batch-size: 500
+  weak-threshold: 0.6
+  report:
+    dedupe-window-minutes: 10
+    max-retry: 1

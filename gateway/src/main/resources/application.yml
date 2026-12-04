@@ -44,14 +44,24 @@ spring:
           uri: lb://knowledge-service
           predicates:
             - Path=/api/knowledge/**
+        - id: data
+          uri: lb://data-service
+          predicates:
+            # /api/analysis/** 是学情域对外路径，/api/data/** 是中台维护路径
+            - Path=/api/analysis/**,/api/data/**
         - id: dialogue
           uri: lb://dialogue-service
           predicates:
             - Path=/api/chat/**
-        - id: agent-qa
+        # qa 分层：同步入口/历史归 knowledge，SSE 流式仍由 agent-qa 直连
+        - id: qa-knowledge
+          uri: lb://knowledge-service
+          predicates:
+            - Path=/api/qa/ask,/api/qa/history
+        - id: qa-agent
           uri: lb://agent-qa-service
           predicates:
-            - Path=/api/qa/**
+            - Path=/api/qa/answer/**
 
       default-filters:
         - DedupeResponseHeader=Access-Control-Allow-Origin Access-Control-Allow-Credentials, RETAIN_FIRST
